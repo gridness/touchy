@@ -1,0 +1,234 @@
+import Foundation
+
+public final class EdgeGestureRecognizer: @unchecked Sendable {
+    public enum State: Equatable, Sendable {
+        case idle
+        case candidate(
+            fingerID: Int32,
+            edge: TrackpadEdge,
+            action: ActionID,
+            binding: EdgeBinding,
+            startX: Double,
+            startY: Double
+        )
+        case active(
+            fingerID: Int32,
+            edge: TrackpadEdge,
+            action: ActionID,
+            binding: EdgeBinding,
+            lastPrimary: Double,
+            totalDelta: Double
+        )
+        case rejected
+    }
+
+    private let lock = NSLock()
+    private var config: TouchyConfig
+    private var geometry: TrackpadGeometry
+    private var state: State = .idle
+
+    public init(config: TouchyConfig, geometry: TrackpadGeometry = .defaultMacBook) {
+        self.config = config
+        self.geometry = geometry
+    }
+
+    public var currentState: State {
+        lock.lock()
+        let s = state
+        lock.unlock()
+        return s
+    }
+
+    public func updateConfig(_ newConfig: TouchyConfig) {
+        lock.lock()
+        config = newConfig
+        lock.unlock()
+    }
+
+    public func updateGeometry(_ newGeometry: TrackpadGeometry) {
+        lock.lock()
+        geometry = newGeometry
+        lock.unlock()
+    }
+
+    @discardableResult
+    public func reset() -> [EdgeGestureEvent] {
+        lock.lock()
+        defer { lock.unlock() }
+        let events = abortActiveOrCandidateLocked(nextState: .idle)
+        return events
+    }
+
+    public func process(frame: TouchFrame) -> [EdgeGestureEvent] {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let activeContacts = frame.contacts.filter { $0.state.isActiveContact }
+
+        // All fingers lifted: return to idle
+        if activeContacts.isEmpty {
+            return abortActiveOrCandidateLocked(nextState: .idle)
+        }
+
+        // Multi-finger contact (>1 finger): abort and reject until all fingers lift
+        if activeContacts.count > 1 {
+            return abortActiveOrCandidateLocked(nextState: .rejected)
+        }
+
+        let contact = activeContacts[0]
+        let tuning = config.tuning
+
+        // Palm rejection
+        if contact.majorAxisMM > tuning.palmMaxAxisMM {
+            return abortActiveOrCandidateLocked(nextState: .rejected)
+        }
+
+        switch state {
+        case .rejected:
+            return []
+
+        case .idle:
+            guard config.enabled else {
+                state = .rejected
+                return []
+            }
+            if let (edge, binding, action) = matchActiveEdgeLocked(x: contact.x, y: contact.y) {
+                state = .candidate(
+                    fingerID: contact.fingerID,
+                    edge: edge,
+                    action: action,
+                    binding: binding,
+                    startX: contact.x,
+                    startY: contact.y
+                )
+                return [.candidateStarted(edge: edge)]
+            } else {
+                // Started outside an active edge strip: reject until lift so center->edge drift never triggers
+                state = .rejected
+                return []
+            }
+
+        case let .candidate(fingerID, edge, action, binding, startX, startY):
+            guard contact.fingerID == fingerID else {
+                return abortActiveOrCandidateLocked(nextState: .rejected)
+            }
+
+            let dx = contact.x - startX
+            let dy = contact.y - startY
+            let aspect = geometry.aspectRatio
+            let physDX = dx * aspect
+            let physDY = dy
+
+            let primaryPhys = edge.isVertical ? abs(physDY) : abs(physDX)
+            let crossPhys = edge.isVertical ? abs(physDX) : abs(physDY)
+            let distPhys = hypot(primaryPhys, crossPhys)
+
+            // Early cancel if finger leaves the edge strip inward before engaging
+            if hasEscapedEdgeStripLocked(edge: edge, x: contact.x, y: contact.y) {
+                return abortActiveOrCandidateLocked(nextState: .rejected)
+            }
+
+            // Deadzone measured in physical-height-normalized units (~3mm at 0.04 on MacBook)
+            let deadzonePhys = tuning.deadzone
+            guard distPhys >= deadzonePhys else {
+                return []
+            }
+
+            let angleDegrees = atan2(crossPhys, primaryPhys) * 180.0 / .pi
+            if angleDegrees <= tuning.maxAngleDegrees {
+                let currentPrimary = edge.isVertical ? contact.y : contact.x
+                state = .active(
+                    fingerID: fingerID,
+                    edge: edge,
+                    action: action,
+                    binding: binding,
+                    lastPrimary: currentPrimary,
+                    totalDelta: 0.0
+                )
+                return [.engaged(edge: edge, action: action)]
+            } else {
+                return abortActiveOrCandidateLocked(nextState: .rejected)
+            }
+
+        case let .active(fingerID, edge, action, binding, lastPrimary, totalDelta):
+            guard contact.fingerID == fingerID else {
+                return abortActiveOrCandidateLocked(nextState: .rejected)
+            }
+
+            let currentPrimary = edge.isVertical ? contact.y : contact.x
+            let rawDelta = currentPrimary - lastPrimary
+            let signedDelta = (binding.invert ? -rawDelta : rawDelta) * binding.sensitivity
+            let newTotal = totalDelta + signedDelta
+
+            state = .active(
+                fingerID: fingerID,
+                edge: edge,
+                action: action,
+                binding: binding,
+                lastPrimary: currentPrimary,
+                totalDelta: newTotal
+            )
+
+            guard abs(signedDelta) > 0.0001 else {
+                return []
+            }
+            return [.changed(edge: edge, action: action, delta: signedDelta, totalDelta: newTotal)]
+        }
+    }
+
+    private func abortActiveOrCandidateLocked(nextState: State) -> [EdgeGestureEvent] {
+        let previous = state
+        state = nextState
+        switch previous {
+        case let .active(_, edge, action, _, _, _):
+            return [.ended(edge: edge, action: action)]
+        case .candidate:
+            return [.candidateCancelled]
+        case .idle, .rejected:
+            return []
+        }
+    }
+
+    private func edgeThresholdsLocked() -> (widthX: Double, widthY: Double, corner: Double) {
+        let widthX = config.tuning.edgeWidth
+        let widthY = min(config.tuning.edgeWidth * geometry.aspectRatio, 0.30)
+        let corner = config.tuning.cornerMargin
+        return (widthX, widthY, corner)
+    }
+
+    private func matchActiveEdgeLocked(x: Double, y: Double) -> (TrackpadEdge, EdgeBinding, ActionID)? {
+        let (widthX, widthY, corner) = edgeThresholdsLocked()
+        let inVerticalSpan = y >= corner && y <= (1.0 - corner)
+        let inHorizontalSpan = x >= corner && x <= (1.0 - corner)
+
+        let candidates: [(TrackpadEdge, Bool)] = [
+            (.left, x <= widthX && inVerticalSpan),
+            (.right, x >= (1.0 - widthX) && inVerticalSpan),
+            (.bottom, y <= widthY && inHorizontalSpan),
+            (.top, y >= (1.0 - widthY) && inHorizontalSpan),
+        ]
+
+        for (edge, matches) in candidates where matches {
+            let binding = config.binding(for: edge)
+            if binding.enabled, let action = binding.action {
+                return (edge, binding, action)
+            }
+        }
+        return nil
+    }
+
+    private func hasEscapedEdgeStripLocked(edge: TrackpadEdge, x: Double, y: Double) -> Bool {
+        let (widthX, widthY, _) = edgeThresholdsLocked()
+        let tolerance = 1.45
+        switch edge {
+        case .left:
+            return x > widthX * tolerance
+        case .right:
+            return x < 1.0 - (widthX * tolerance)
+        case .bottom:
+            return y > widthY * tolerance
+        case .top:
+            return y < 1.0 - (widthY * tolerance)
+        }
+    }
+}

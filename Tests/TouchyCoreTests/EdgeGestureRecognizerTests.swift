@@ -1,0 +1,194 @@
+import Testing
+@testable import TouchyCore
+
+@Suite("EdgeGestureRecognizer")
+struct EdgeGestureRecognizerTests {
+    private let geometry = TrackpadGeometry(widthMM: 122.0, heightMM: 74.0)
+
+    private func contact(
+        id: Int32 = 1,
+        x: Double,
+        y: Double,
+        majorAxisMM: Double = 10.0,
+        state: TouchContactState = .touching
+    ) -> TouchSample {
+        TouchSample(
+            fingerID: id,
+            x: x,
+            y: y,
+            majorAxisMM: majorAxisMM,
+            minorAxisMM: 8.0,
+            zTotal: 1.0,
+            state: state
+        )
+    }
+
+    @Test("Right edge upward slide engages after deadzone and emits positive deltas")
+    func rightEdgeSlideUp() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.96, y: 0.40, state: .makeTouch)]))
+        #expect(e1 == [.candidateStarted(edge: .right)])
+
+        // Small movement below deadzone stays candidate
+        let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(x: 0.96, y: 0.42)]))
+        #expect(e2.isEmpty)
+
+        // Cross deadzone (~0.04) along vertical axis -> engage
+        let e3 = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(x: 0.96, y: 0.46)]))
+        #expect(e3 == [.engaged(edge: .right, action: .volume)])
+
+        // Continue sliding up by +0.10 with default sensitivity 1.2 -> +0.12
+        let e4 = recognizer.process(frame: TouchFrame(timestamp: 1.03, contacts: [contact(x: 0.96, y: 0.56)]))
+        #expect(e4.count == 1)
+        if case let .changed(edge, action, delta, total) = e4[0] {
+            #expect(edge == .right)
+            #expect(action == .volume)
+            #expect(abs(delta - 0.12) < 0.0001)
+            #expect(abs(total - 0.12) < 0.0001)
+        } else {
+            Issue.record("Expected .changed event, got \(e4)")
+        }
+
+        // Lift finger -> ended
+        let e5 = recognizer.process(frame: TouchFrame(timestamp: 1.04, contacts: [contact(x: 0.96, y: 0.56, state: .breakTouch)]))
+        #expect(e5 == [.ended(edge: .right, action: .volume)])
+    }
+
+    @Test("Left edge inverted slide flips delta sign")
+    func leftEdgeInverted() {
+        var config = TouchyConfig.defaultConfig
+        config.setBinding(EdgeBinding(enabled: true, action: .brightness, sensitivity: 1.0, invert: true), for: .left)
+        let recognizer = EdgeGestureRecognizer(config: config, geometry: geometry)
+
+        _ = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.03, y: 0.50, state: .makeTouch)]))
+        let engaged = recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(x: 0.03, y: 0.56)]))
+        #expect(engaged == [.engaged(edge: .left, action: .brightness)])
+
+        let moved = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(x: 0.03, y: 0.66)]))
+        if case let .changed(edge, action, delta, _) = moved.first {
+            #expect(edge == .left)
+            #expect(action == .brightness)
+            #expect(abs(delta - (-0.10)) < 0.0001)
+        } else {
+            Issue.record("Expected .changed event, got \(moved)")
+        }
+    }
+
+    @Test("Top edge works horizontally when bound and enabled")
+    func topEdgeHorizontal() {
+        var config = TouchyConfig.defaultConfig
+        config.setBinding(EdgeBinding(enabled: true, action: .volume, sensitivity: 1.0, invert: false), for: .top)
+        let recognizer = EdgeGestureRecognizer(config: config, geometry: geometry)
+
+        let start = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.40, y: 0.95, state: .makeTouch)]))
+        #expect(start == [.candidateStarted(edge: .top)])
+
+        let engaged = recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(x: 0.46, y: 0.95)]))
+        #expect(engaged == [.engaged(edge: .top, action: .volume)])
+
+        let moved = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(x: 0.56, y: 0.95)]))
+        if case let .changed(edge, action, delta, _) = moved.first {
+            #expect(edge == .top)
+            #expect(action == .volume)
+            #expect(abs(delta - 0.10) < 0.0001)
+        } else {
+            Issue.record("Expected .changed event, got \(moved)")
+        }
+    }
+
+    @Test("Drifting from center into right edge never triggers")
+    func centerDriftRejected() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.50, y: 0.50, state: .makeTouch)]))
+        #expect(e1.isEmpty)
+
+        let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(x: 0.96, y: 0.50)]))
+        let e3 = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(x: 0.96, y: 0.70)]))
+        #expect(e2.isEmpty)
+        #expect(e3.isEmpty)
+    }
+
+    @Test("Moving inward from right edge cancels candidate cleanly")
+    func inwardMoveCancelsCandidate() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.96, y: 0.50, state: .makeTouch)]))
+        #expect(e1 == [.candidateStarted(edge: .right)])
+
+        // Move sharply inward (horizontal) -> exceeds angle cone and strip
+        let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(x: 0.85, y: 0.51)]))
+        #expect(e2 == [.candidateCancelled])
+
+        // Subsequent vertical move stays rejected until lift
+        let e3 = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(x: 0.96, y: 0.75)]))
+        #expect(e3.isEmpty)
+    }
+
+    @Test("Quick tap on edge cancels without engaging")
+    func quickTapOnEdge() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.96, y: 0.50, state: .makeTouch)]))
+        #expect(e1 == [.candidateStarted(edge: .right)])
+
+        let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: []))
+        #expect(e2 == [.candidateCancelled])
+    }
+
+    @Test("Corner margin rejects corner touches")
+    func cornerZoneRejected() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.97, y: 0.97, state: .makeTouch)]))
+        #expect(e1.isEmpty)
+    }
+
+    @Test("Second finger aborts active slide and stays rejected until all fingers lift")
+    func multiFingerAborts() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        _ = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(id: 1, x: 0.96, y: 0.40, state: .makeTouch)]))
+        let eng = recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(id: 1, x: 0.96, y: 0.47)]))
+        #expect(eng == [.engaged(edge: .right, action: .volume)])
+
+        // Second finger lands -> abort
+        let aborted = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [
+            contact(id: 1, x: 0.96, y: 0.48),
+            contact(id: 2, x: 0.50, y: 0.50, state: .makeTouch),
+        ]))
+        #expect(aborted == [.ended(edge: .right, action: .volume)])
+
+        // Lifting finger 2 while finger 1 remains stays rejected
+        let stillRejected = recognizer.process(frame: TouchFrame(timestamp: 1.03, contacts: [
+            contact(id: 1, x: 0.96, y: 0.60),
+        ]))
+        #expect(stillRejected.isEmpty)
+
+        // Lifting all fingers resets to idle
+        _ = recognizer.process(frame: TouchFrame(timestamp: 1.04, contacts: []))
+        let fresh = recognizer.process(frame: TouchFrame(timestamp: 1.05, contacts: [contact(id: 3, x: 0.96, y: 0.40, state: .makeTouch)]))
+        #expect(fresh == [.candidateStarted(edge: .right)])
+    }
+
+    @Test("Palm contact exceeding palmMaxAxisMM is rejected")
+    func palmRejected() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [
+            contact(x: 0.96, y: 0.45, majorAxisMM: 28.0, state: .makeTouch),
+        ]))
+        #expect(e1.isEmpty)
+    }
+
+    @Test("Disabled global config never starts candidates")
+    func disabledGlobalConfig() {
+        var config = TouchyConfig.defaultConfig
+        config.enabled = false
+        let recognizer = EdgeGestureRecognizer(config: config, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.96, y: 0.45, state: .makeTouch)]))
+        #expect(e1.isEmpty)
+    }
+}
