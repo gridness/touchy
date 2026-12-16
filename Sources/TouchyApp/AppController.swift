@@ -8,7 +8,8 @@ enum PopoverRoute: Equatable {
     case settings
 }
 
-/// Thread-safe runtime state shared between the high-frequency HID gesture queue and the MainActor UI.
+/// Thread-safe runtime state shared between the high-frequency HID gesture queue,
+/// coalesced hardware action writer, and the MainActor UI.
 private final class GestureRuntime: @unchecked Sendable {
     let lock = NSLock()
     var config: TouchyConfig
@@ -17,6 +18,9 @@ private final class GestureRuntime: @unchecked Sendable {
     var activeEdge: TrackpadEdge?
     var activeActionID: ActionID?
     var lastHapticTime: CFAbsoluteTime = 0
+    var pendingActionWrite: (actionID: ActionID, target: Double, previous: Double)?
+    var actionWriteScheduled: Bool = false
+    var gestureGeneration: UInt64 = 0
 
     init(config: TouchyConfig) {
         self.config = config
@@ -47,6 +51,7 @@ final class AppController {
     private var ipcServer: IPCServer?
 
     private let gestureQueue = DispatchQueue(label: "dev.gridness.touchy.gesture", qos: .userInteractive)
+    private let actionQueue = DispatchQueue(label: "dev.gridness.touchy.action-io", qos: .userInteractive)
     private var accessibilityTimer: Timer?
     private var workspaceObservers: [NSObjectProtocol] = []
     private var started = false
@@ -360,16 +365,61 @@ final class AppController {
 
     private nonisolated func processGestureEvent(_ event: EdgeGestureEvent) {
         switch event {
-        case .candidateStarted:
+        case let .candidateStarted(edge):
             cursorFreezer.captureAnchor()
+            // Prefetch baseline value on actionQueue during the deadzone (~50-150ms) so .engaged
+            // displays the HUD immediately with zero CoreAudio stall on gestureQueue.
+            runtime.lock.lock()
+            let bindingAction = runtime.config.binding(for: edge).action
+            runtime.gestureGeneration &+= 1
+            let gen = runtime.gestureGeneration
+            runtime.activeValue = nil
+            runtime.lock.unlock()
+
+            if let actionID = bindingAction, let action = actionRegistry.action(for: actionID) {
+                actionQueue.async { [weak self] in
+                    guard let self, let val = action.readValue() else { return }
+                    self.runtime.lock.lock()
+                    if self.runtime.gestureGeneration == gen && self.runtime.activeValue == nil {
+                        self.runtime.activeValue = val
+                    }
+                    self.runtime.lock.unlock()
+                }
+            }
 
         case .candidateCancelled:
             cursorFreezer.clearAnchor()
+            runtime.lock.lock()
+            runtime.gestureGeneration &+= 1
+            runtime.activeValue = nil
+            runtime.lock.unlock()
 
         case let .engaged(edge, actionID):
             cursorFreezer.freezeAndWarpToAnchor()
             guard let action = actionRegistry.action(for: actionID) else { return }
-            let baseline = action.readValue() ?? 0.5
+
+            runtime.lock.lock()
+            let prefetched = runtime.activeValue
+            let gen = runtime.gestureGeneration
+            runtime.activeEdge = edge
+            runtime.activeActionID = actionID
+            let showHUD = runtime.config.feedback.showHUD
+            runtime.lock.unlock()
+
+            let baseline: Double
+            if let prefetched {
+                baseline = prefetched
+            } else {
+                // Fast fallback if deadzone was crossed faster than prefetch finished
+                let readVal = action.readValue() ?? 0.5
+                runtime.lock.lock()
+                if runtime.gestureGeneration == gen && runtime.activeValue == nil {
+                    runtime.activeValue = readVal
+                }
+                baseline = runtime.activeValue ?? readVal
+                runtime.lock.unlock()
+            }
+
             let initialResult = ActionUpdateResult(
                 actionID: actionID,
                 label: action.displayName,
@@ -378,14 +428,6 @@ final class AppController {
                 symbolName: actionSymbol(actionID: actionID, value: baseline)
             )
 
-            runtime.lock.lock()
-            runtime.activeValue = baseline
-            runtime.activeEdge = edge
-            runtime.activeActionID = actionID
-            let showHUD = runtime.config.feedback.showHUD
-            runtime.lock.unlock()
-
-            // Use DispatchQueue.main.async for strict FIFO ordering of engaged -> changed -> ended UI updates.
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self else { return }
@@ -400,17 +442,39 @@ final class AppController {
             guard let action = actionRegistry.action(for: actionID) else { return }
 
             runtime.lock.lock()
-            let previous = runtime.activeValue ?? action.readValue() ?? 0.5
+            let previous = runtime.activeValue ?? 0.5
             let target = min(max(previous + delta, 0.0), 1.0)
             runtime.activeValue = target
             let feedback = runtime.config.feedback
+            runtime.pendingActionWrite = (actionID: actionID, target: target, previous: previous)
+            let shouldScheduleWrite = !runtime.actionWriteScheduled
+            if shouldScheduleWrite {
+                runtime.actionWriteScheduled = true
+            }
             runtime.lock.unlock()
 
-            guard let result = action.setValue(target, previousValue: previous) else { return }
+            // Coalesce CoreAudio / DisplayServices writes off gestureQueue so 120Hz frames never backlog.
+            if shouldScheduleWrite {
+                actionQueue.async { [weak self] in
+                    self?.drainPendingActionWrites()
+                }
+            }
 
-            let hitBound = result.hitLowerBound || result.hitUpperBound
+            let isMuted = actionID == .volume && target <= 0.001
+            let hitLow = target <= 0.001 && previous > 0.001
+            let hitHigh = target >= 0.999 && previous < 0.999
+            let result = ActionUpdateResult(
+                actionID: actionID,
+                label: action.displayName,
+                value: isMuted ? 0.0 : target,
+                isMuted: isMuted,
+                symbolName: actionSymbol(actionID: actionID, value: isMuted ? 0.0 : target),
+                hitLowerBound: hitLow,
+                hitUpperBound: hitHigh
+            )
+
             var shouldHaptic = false
-            if hitBound && feedback.haptics {
+            if (hitLow || hitHigh) && feedback.haptics {
                 let now = CFAbsoluteTimeGetCurrent()
                 runtime.lock.lock()
                 if now - runtime.lastHapticTime > 0.18 {
@@ -435,6 +499,7 @@ final class AppController {
         case .ended:
             cursorFreezer.unfreeze()
             runtime.lock.lock()
+            runtime.gestureGeneration &+= 1
             runtime.activeValue = nil
             runtime.activeEdge = nil
             runtime.activeActionID = nil
@@ -449,6 +514,24 @@ final class AppController {
                         self.hudController.scheduleHide(delay: 0.75)
                     }
                 }
+            }
+        }
+    }
+
+    private nonisolated func drainPendingActionWrites() {
+        while true {
+            runtime.lock.lock()
+            let next = runtime.pendingActionWrite
+            runtime.pendingActionWrite = nil
+            if next == nil {
+                runtime.actionWriteScheduled = false
+                runtime.lock.unlock()
+                return
+            }
+            runtime.lock.unlock()
+
+            if let next, let action = actionRegistry.action(for: next.actionID) {
+                _ = action.setValue(next.target, previousValue: next.previous)
             }
         }
     }

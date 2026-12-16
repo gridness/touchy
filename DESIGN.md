@@ -17,11 +17,9 @@ colors:
   row-pressed: "rgba(0, 0, 0, 0.14)"
   hud-track: "rgba(0, 0, 0, 0.16)"
   hud-fill: "rgba(0, 0, 0, 0.90)"
-  icon-sapphire-deep: "#171c29"
-  icon-sapphire-mid: "#293347"
-  icon-sapphire-top: "#3b4a66"
-  icon-rail-blue: "#0a7aff"
-  icon-rail-sky: "#52b8ff"
+  icon-carbon: "#1c1f24"
+  icon-vermilion: "#ee531c"
+  icon-bone: "#f2efe9"
 typography:
   headline:
     fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif"
@@ -190,8 +188,7 @@ Touchy delegates nearly all surface and ink rendering to dynamic macOS semantic 
 - **Row Pressed** (`rgba(0, 0, 0, 0.14)`): Bound to `Color.primary.opacity(0.14)` (flips to `rgba(255, 255, 255, 0.14)` in Dark Mode) for pressed `ControlCenterRowButtonStyle` rows.
 - **HUD Track** (`rgba(0, 0, 0, 0.16)`): Bound to `Color.primary.opacity(0.16)` (resolves to `#cbced1` light, `#404246` dark) for the unfilled `5pt` capsule meter track inside `EdgeHUDContentView`.
 - **HUD Fill** (`rgba(0, 0, 0, 0.90)`): Bound to `Color.primary.opacity(0.9)` (resolves to `#303132` light, `#d2d2d3` dark) for the active `5pt` capsule meter fill inside `EdgeHUDContentView`.
-- **Icon Sapphire Deep** (`#171c29`), **Icon Sapphire Mid** (`#293347`), **Icon Sapphire Top** (`#3b4a66`): Vertical bottom-to-top stops (`0%`, `58%`, `100%`) of the compiled `.icns` squircle tile in `scripts/generate-icon.swift`.
-- **Icon Rail Blue** (`#0a7aff`) and **Icon Rail Sky** (`#52b8ff`): Vertical bottom-to-top active slider rail gradient inside the compiled `.icns` trackpad plate.
+- **Icon Carbon** (`#1c1f24`), **Icon Vermilion** (`#ee531c`), **Icon Bone** (`#f2efe9`): Solid flat sRGB palette for the compiled `.icns` Carbon Split Whorl mark in `scripts/generate-icon.swift` (`63.5%` matte carbon left ground, `36.5%` vermilion-orange right edge band, and `4`-arch geometric fingerprint flipping bone-to-carbon cleanly at the seam).
 
 ### Named Rules
 
@@ -240,7 +237,7 @@ Depth comes from macOS 26 Tahoe's real optical glass layers and window composito
 **Shadow Vocabulary:**
 - `compositor-popover-shadow`: macOS Tahoe `MenuBarExtra(.window)` native window shadow (`0 18px 40px rgba(0, 0, 0, 0.22)` visual equivalent; supplied by AppKit, never hand-coded in SwiftUI).
 - `compositor-hud-shadow`: `NonActivatingHUDPanel.hasShadow = true` (`0 12px 28px rgba(0, 0, 0, 0.24)` visual equivalent; paired with `NSGlassEffectView(style: .regular)` rim).
-- `icon-tile-drop`: `0 16px 30px rgba(0, 0, 0, 0.28)` at 1024px (`offset: (0, -0.016s)`, `blur: 0.030s`, `alpha: 0.28` in `scripts/generate-icon.swift`). Single soft drop shadow under the app icon squircle tile.
+- `icon-tile-drop`: `0 14px 28px rgba(0, 0, 0, 0.30)` at 1024px (`offset: (0, -0.014s)`, `blur: 0.028s`, `alpha: 0.30` in `scripts/generate-icon.swift`). Single soft drop shadow under the app icon squircle tile.
 
 ### Named Rules
 
@@ -255,7 +252,7 @@ Every geometric contour uses continuous curvature (`RoundedRectangle(..., style:
 - **Floating HUD Capsule (`22px` radius):** `NSGlassEffectView.cornerRadius = min(size.width, size.height) / 2.0`, producing true stadium pills on both `44×176pt` and `202×44pt` orientations.
 - **HUD Meter Capsule (`2.5px` radius):** `5pt`-wide `Capsule` track and fill (`max(5, length * value)` ensures a clean circular minimum fill before muting at `<= 0.001`).
 - **Menu Bar Template Icon (`18×18pt`):** Drawn in `TouchyApp.swift` (`image.isTemplate = true`) with a `14.5×11.5pt` outer trackpad outline (`2.8pt` corner radius, `1.25pt` stroke), two `1.5×6.8pt` vertical edge rails (`0.75pt` radius) inset inside left and right edges, `0.42` alpha when disabled, and a `2.4×2.4pt` centered dot when enabled without Accessibility permission.
-- **App Icon Superellipse (`n = 4.6` / `n = 5.2`):** Drawn in `scripts/generate-icon.swift` on the macOS HIG `824/1024` grid (`0.098s` margin) using a `180`-segment continuous superellipse (`n = 4.6` outer tile, `n = 5.2` recessed `74% × 56%` frosted-glass trackpad plate, and `9.5%`-wide semicircular-capped edge slider rails at `54%` left and `78%` right fill).
+- **App Icon Superellipse (`n = 4.6`, Carbon Split Whorl):** Drawn programmatically in `scripts/generate-icon.swift` on the macOS HIG `824/1024` grid (`100/1024` margin) using a `240`-segment continuous superellipse (`n = 4.6`). Inside the squircle, solid matte carbon (`#1c1f24`, left `63.5%`) meets a solid vermilion-orange edge band (`#ee531c`, right `36.5%`), straddled by `4` bold concentric rounded-cap Swiss fingerprint arches (`3.6%` stroke width, `6.8%` pitch) that invert from warm bone (`#f2efe9`) to carbon cleanly at 90 degrees across the seam.
 
 ## Components
 

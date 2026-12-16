@@ -3,7 +3,10 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-// Generates an Apple Tahoe Liquid Glass trackpad icon (.icns) using a continuous superellipse squircle.
+// Generates the Touchy macOS app icon (.icns) — Carbon Split Whorl:
+// Matte carbon (#1C1F24) left 63.5% and vermilion-orange (#EE531C) right 36.5% edge band,
+// straddled by 4 concentric Swiss-geometric fingerprint arches switching warm bone (#F2EFE9)
+// to carbon (#1C1F24) across the seam, masked to the macOS HIG continuous squircle (824/1024).
 guard CommandLine.arguments.count >= 2 else {
     fputs("Usage: generate-icon.swift <output.icns>\n", stderr)
     exit(1)
@@ -17,8 +20,15 @@ let iconsetDir = tmpRoot.appendingPathComponent("Touchy.iconset", isDirectory: t
 try FileManager.default.createDirectory(at: iconsetDir, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: tmpRoot) }
 
-/// Builds a smooth continuous superellipse (Apple squircle, n = 4.6) inside `rect`.
-func squirclePath(in rect: CGRect, exponent n: CGFloat = 4.6, segments: Int = 180) -> CGPath {
+func srgbColor(_ hex: UInt32, alpha: CGFloat = 1.0) -> CGColor {
+    let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+    let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+    let b = CGFloat(hex & 0xFF) / 255.0
+    return CGColor(srgbRed: r, green: g, blue: b, alpha: alpha)
+}
+
+/// Builds a smooth continuous superellipse (Apple HIG squircle, n = 4.6) inside `rect`.
+func squirclePath(in rect: CGRect, exponent n: CGFloat = 4.6, segments: Int = 240) -> CGPath {
     let path = CGMutablePath()
     let rx = rect.width / 2.0
     let ry = rect.height / 2.0
@@ -42,209 +52,147 @@ func squirclePath(in rect: CGRect, exponent n: CGFloat = 4.6, segments: Int = 18
     return path
 }
 
-func drawIcon(pixelSize: Int) -> NSImage {
-    let size = NSSize(width: pixelSize, height: pixelSize)
-    let img = NSImage(size: size)
-    img.lockFocus()
+/// Builds 4 concentric rounded-cap fingerprint arches centered on `cx`.
+/// Half-pitch inner radius keeps the centerline in negative space so every arch
+/// crosses the vertical split cleanly at 90 degrees with zero half-split stem.
+func buildFingerprintPath(
+    cx: CGFloat,
+    cy: CGFloat,
+    pitch: CGFloat,
+    ridgeCount: Int,
+    archTopOffset: CGFloat,
+    padHalfHeight: CGFloat
+) -> CGPath {
+    let path = CGMutablePath()
+    let maxR = (CGFloat(ridgeCount) - 0.5) * pitch
+    let topCenterY = cy + archTopOffset
+    let rx = maxR * 1.12
+    let ry = padHalfHeight
 
-    let s = CGFloat(pixelSize)
-    guard let ctx = NSGraphicsContext.current?.cgContext else {
-        img.unlockFocus()
-        return img
+    for i in 0..<ridgeCount {
+        let r = (CGFloat(i) + 0.5) * pitch
+        let normX = min(0.95, r / rx)
+        let ellipseDrop = ry * sqrt(max(0.0, 1.0 - normX * normX))
+        let botY = cy - ellipseDrop
+        let leftX = cx - r
+        let rightX = cx + r
+
+        path.move(to: CGPoint(x: leftX, y: botY))
+        path.addLine(to: CGPoint(x: leftX, y: topCenterY))
+        path.addArc(
+            center: CGPoint(x: cx, y: topCenterY),
+            radius: r,
+            startAngle: .pi,
+            endAngle: 0,
+            clockwise: true
+        )
+        path.addLine(to: CGPoint(x: rightX, y: botY))
     }
-
-    ctx.setAllowsAntialiasing(true)
-    ctx.setShouldAntialias(true)
-    let colorSpace = CGColorSpaceCreateDeviceRGB()
-
-    // macOS HIG continuous squircle canvas (824/1024 grid)
-    let margin = s * 0.098
-    let tileRect = CGRect(x: margin, y: margin, width: s - margin * 2, height: s - margin * 2)
-    let tilePath = squirclePath(in: tileRect)
-
-    // Single soft drop elevation under tile (no extra outline stacked on top)
-    ctx.saveGState()
-    ctx.setShadow(
-        offset: CGSize(width: 0, height: -s * 0.016),
-        blur: s * 0.030,
-        color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.28)
-    )
-    ctx.addPath(tilePath)
-    ctx.setFillColor(CGColor(red: 0.14, green: 0.17, blue: 0.23, alpha: 1.0))
-    ctx.fillPath()
-    ctx.restoreGState()
-
-    // Liquid Glass tinted deep sapphire-slate gradient + soft top refraction sheen
-    ctx.saveGState()
-    ctx.addPath(tilePath)
-    ctx.clip()
-
-    let bgColors = [
-        CGColor(red: 0.09, green: 0.11, blue: 0.16, alpha: 1.0),
-        CGColor(red: 0.16, green: 0.20, blue: 0.28, alpha: 1.0),
-        CGColor(red: 0.23, green: 0.29, blue: 0.40, alpha: 1.0),
-    ] as CFArray
-    if let grad = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0.0, 0.58, 1.0]) {
-        ctx.drawLinearGradient(
-            grad,
-            start: CGPoint(x: tileRect.midX, y: tileRect.minY),
-            end: CGPoint(x: tileRect.midX, y: tileRect.maxY),
-            options: []
-        )
-    }
-
-    // Subtle upper optical glass reflection arc
-    let sheenRect = CGRect(
-        x: tileRect.minX - tileRect.width * 0.15,
-        y: tileRect.midY + tileRect.height * 0.08,
-        width: tileRect.width * 1.30,
-        height: tileRect.height * 0.72
-    )
-    let sheenColors = [
-        CGColor(red: 1, green: 1, blue: 1, alpha: 0.18),
-        CGColor(red: 1, green: 1, blue: 1, alpha: 0.0),
-    ] as CFArray
-    if let sheenGrad = CGGradient(colorsSpace: colorSpace, colors: sheenColors, locations: [0.0, 1.0]) {
-        ctx.saveGState()
-        ctx.addEllipse(in: sheenRect)
-        ctx.clip()
-        ctx.drawLinearGradient(
-            sheenGrad,
-            start: CGPoint(x: tileRect.midX, y: tileRect.maxY),
-            end: CGPoint(x: tileRect.midX, y: tileRect.midY),
-            options: []
-        )
-        ctx.restoreGState()
-    }
-    ctx.restoreGState()
-
-    // Recessed frosted-glass trackpad plate (continuous superellipse)
-    let padW = tileRect.width * 0.74
-    let padH = tileRect.height * 0.56
-    let padRect = CGRect(
-        x: tileRect.midX - padW / 2,
-        y: tileRect.midY - padH / 2,
-        width: padW,
-        height: padH
-    )
-    let padPath = squirclePath(in: padRect, exponent: 5.2)
-
-    ctx.saveGState()
-    ctx.addPath(padPath)
-    ctx.clip()
-    let padColors = [
-        CGColor(red: 1, green: 1, blue: 1, alpha: 0.11),
-        CGColor(red: 1, green: 1, blue: 1, alpha: 0.22),
-    ] as CFArray
-    if let grad = CGGradient(colorsSpace: colorSpace, colors: padColors, locations: [0.0, 1.0]) {
-        ctx.drawLinearGradient(
-            grad,
-            start: CGPoint(x: padRect.midX, y: padRect.minY),
-            end: CGPoint(x: padRect.midX, y: padRect.maxY),
-            options: []
-        )
-    }
-    ctx.restoreGState()
-
-    // Left and right Liquid Glass edge slider capsules
-    let railW = padW * 0.095
-    let railH = padH * 0.64
-    let railInset = padW * 0.078
-
-    let rails: [(CGRect, Double)] = [
-        (
-            CGRect(
-                x: padRect.minX + railInset,
-                y: padRect.midY - railH / 2,
-                width: railW,
-                height: railH
-            ),
-            0.54
-        ),
-        (
-            CGRect(
-                x: padRect.maxX - railInset - railW,
-                y: padRect.midY - railH / 2,
-                width: railW,
-                height: railH
-            ),
-            0.78
-        ),
-    ]
-
-    for (railRect, fillRatio) in rails {
-        let trackPath = CGPath(
-            roundedRect: railRect,
-            cornerWidth: railW / 2,
-            cornerHeight: railW / 2,
-            transform: nil
-        )
-        ctx.saveGState()
-        ctx.addPath(trackPath)
-        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.24))
-        ctx.fillPath()
-        ctx.restoreGState()
-
-        let fillH = railRect.height * CGFloat(fillRatio)
-        let fillRect = CGRect(
-            x: railRect.minX,
-            y: railRect.minY,
-            width: railRect.width,
-            height: fillH
-        )
-        let fillPath = CGPath(
-            roundedRect: fillRect,
-            cornerWidth: railW / 2,
-            cornerHeight: railW / 2,
-            transform: nil
-        )
-        ctx.saveGState()
-        ctx.addPath(fillPath)
-        ctx.clip()
-        let fillColors = [
-            CGColor(red: 0.04, green: 0.48, blue: 1.0, alpha: 1.0),
-            CGColor(red: 0.32, green: 0.72, blue: 1.0, alpha: 1.0),
-        ] as CFArray
-        if let fillGrad = CGGradient(colorsSpace: colorSpace, colors: fillColors, locations: [0.0, 1.0]) {
-            ctx.drawLinearGradient(
-                fillGrad,
-                start: CGPoint(x: fillRect.midX, y: fillRect.minY),
-                end: CGPoint(x: fillRect.midX, y: fillRect.maxY),
-                options: []
-            )
-        }
-        ctx.restoreGState()
-    }
-
-    img.unlockFocus()
-    return img
+    return path
 }
 
-func savePNG(_ image: NSImage, to url: URL, pixelSize: Int) throws {
-    guard let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil,
-        pixelsWide: pixelSize,
-        pixelsHigh: pixelSize,
-        bitsPerSample: 8,
-        samplesPerPixel: 4,
-        hasAlpha: true,
-        isPlanar: false,
-        colorSpaceName: .deviceRGB,
+func renderIconPNG(pixelSize: Int) throws -> Data {
+    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+    guard let ctx = CGContext(
+        data: nil,
+        width: pixelSize,
+        height: pixelSize,
+        bitsPerComponent: 8,
         bytesPerRow: 0,
-        bitsPerPixel: 0
+        space: cs,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     ) else {
         throw NSError(domain: "IconGen", code: 1)
     }
-    rep.size = NSSize(width: pixelSize, height: pixelSize)
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    image.draw(in: NSRect(x: 0, y: 0, width: pixelSize, height: pixelSize))
-    NSGraphicsContext.restoreGraphicsState()
 
-    guard let data = rep.representation(using: .png, properties: [:]) else {
+    let s = CGFloat(pixelSize)
+    ctx.interpolationQuality = .high
+    ctx.setAllowsAntialiasing(true)
+    ctx.setShouldAntialias(true)
+    ctx.clear(CGRect(x: 0, y: 0, width: s, height: s))
+
+    let carbonHex: UInt32 = 0x1C1F24
+    let vermilionHex: UInt32 = 0xEE531C
+    let boneHex: UInt32 = 0xF2EFE9
+
+    // Standard macOS HIG icon safe frame: 824 / 1024 (100px margin at 1024px)
+    let margin = s * (100.0 / 1024.0)
+    let tileRect = CGRect(x: margin, y: margin, width: s - margin * 2.0, height: s - margin * 2.0)
+    let tilePath = squirclePath(in: tileRect)
+
+    // Single soft macOS icon elevation shadow
+    ctx.saveGState()
+    ctx.setShadow(
+        offset: CGSize(width: 0, height: -s * 0.014),
+        blur: s * 0.028,
+        color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.30)
+    )
+    ctx.addPath(tilePath)
+    ctx.setFillColor(srgbColor(carbonHex))
+    ctx.fillPath()
+    ctx.restoreGState()
+
+    // Clip full-bleed vector artwork cleanly to the continuous squircle
+    ctx.saveGState()
+    ctx.addPath(tilePath)
+    ctx.clip()
+
+    // Match the slight 2% overscan of the approved squircle comp
+    let artRect = tileRect.insetBy(dx: -tileRect.width * 0.02, dy: -tileRect.height * 0.02)
+    let aw = artRect.width
+    let ah = artRect.height
+    let splitX = artRect.minX + aw * 0.635
+
+    // Left 63.5%: solid matte carbon
+    ctx.setFillColor(srgbColor(carbonHex))
+    ctx.fill(CGRect(x: artRect.minX, y: artRect.minY, width: splitX - artRect.minX, height: ah))
+
+    // Right 36.5%: solid bold vermilion-orange edge band
+    ctx.setFillColor(srgbColor(vermilionHex))
+    ctx.fill(CGRect(x: splitX, y: artRect.minY, width: artRect.maxX - splitX, height: ah))
+
+    // 4-arch Swiss geometric fingerprint straddling the vertical split
+    let strokeW = aw * 0.036
+    let pitch = aw * 0.068
+    let fp = buildFingerprintPath(
+        cx: splitX,
+        cy: artRect.minY + ah * 0.495,
+        pitch: pitch,
+        ridgeCount: 4,
+        archTopOffset: ah * 0.055,
+        padHalfHeight: ah * 0.285
+    )
+
+    // Left half on carbon: warm alabaster bone
+    ctx.saveGState()
+    ctx.clip(to: CGRect(x: artRect.minX, y: artRect.minY, width: splitX - artRect.minX, height: ah))
+    ctx.addPath(fp)
+    ctx.setStrokeColor(srgbColor(boneHex))
+    ctx.setLineWidth(strokeW)
+    ctx.setLineCap(.round)
+    ctx.strokePath()
+    ctx.restoreGState()
+
+    // Right half on vermilion: deep carbon
+    ctx.saveGState()
+    ctx.clip(to: CGRect(x: splitX, y: artRect.minY, width: artRect.maxX - splitX, height: ah))
+    ctx.addPath(fp)
+    ctx.setStrokeColor(srgbColor(carbonHex))
+    ctx.setLineWidth(strokeW)
+    ctx.setLineCap(.round)
+    ctx.strokePath()
+    ctx.restoreGState()
+
+    ctx.restoreGState()
+
+    guard let image = ctx.makeImage() else {
         throw NSError(domain: "IconGen", code: 2)
     }
-    try data.write(to: url)
+    let rep = NSBitmapImageRep(cgImage: image)
+    guard let data = rep.representation(using: .png, properties: [:]) else {
+        throw NSError(domain: "IconGen", code: 3)
+    }
+    return data
 }
 
 let specs: [(String, Int)] = [
@@ -261,8 +209,8 @@ let specs: [(String, Int)] = [
 ]
 
 for (name, px) in specs {
-    let img = drawIcon(pixelSize: px)
-    try savePNG(img, to: iconsetDir.appendingPathComponent(name), pixelSize: px)
+    let data = try renderIconPNG(pixelSize: px)
+    try data.write(to: iconsetDir.appendingPathComponent(name))
 }
 
 let proc = Process()

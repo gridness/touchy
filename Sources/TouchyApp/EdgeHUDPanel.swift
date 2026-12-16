@@ -128,15 +128,17 @@ final class EdgeHUDController {
         state.isMuted = result.isMuted
 
         let panel = ensurePanel()
-        if !isShowing || !panel.isVisible || edgeChanged {
+        let wasAlreadyShowing = isShowing && panel.isVisible
+        if !wasAlreadyShowing || edgeChanged {
             position(panel: panel, for: edge)
             panel.orderFrontRegardless()
         }
 
-        let needsShowTransition = !isShowing || !panel.isVisible || panel.alphaValue < 0.99
         isShowing = true
 
-        if needsShowTransition {
+        // Only start the fade-in transition when entering from hidden/fading-out.
+        // Never restart NSAnimationContext on 120Hz .changed frames, or alpha stays pinned mid-fade.
+        if !wasAlreadyShowing {
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             if reduceMotion {
                 panel.alphaValue = 1.0

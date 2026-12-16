@@ -229,79 +229,49 @@
           "#f1f1f2"
         ]
       },
-      "icon-sapphire-deep": {
+      "icon-carbon": {
         "role": "neutral",
-        "displayName": "Icon Sapphire Deep",
-        "canonical": "CGColor(red: 0.09, green: 0.11, blue: 0.16, alpha: 1.0)",
+        "displayName": "Icon Carbon",
+        "canonical": "sRGB #1C1F24 (CGColor)",
         "tonalRamp": [
-          "#171c29",
-          "#273045",
-          "#3c4966",
-          "#56668a",
-          "#7687ab",
-          "#9caac8",
-          "#c6d0e3",
-          "#ebf0f8"
+          "#131518",
+          "#1c1f24",
+          "#323740",
+          "#4d5461",
+          "#6b7485",
+          "#8f98a8",
+          "#bcc3cf",
+          "#e8ebf0"
         ]
       },
-      "icon-sapphire-mid": {
-        "role": "neutral",
-        "displayName": "Icon Sapphire Mid",
-        "canonical": "CGColor(red: 0.16, green: 0.20, blue: 0.28, alpha: 1.0)",
-        "tonalRamp": [
-          "#181f2d",
-          "#293347",
-          "#3e4d69",
-          "#596b8c",
-          "#788bad",
-          "#9daec9",
-          "#c7d2e4",
-          "#ecf0f8"
-        ]
-      },
-      "icon-sapphire-top": {
-        "role": "neutral",
-        "displayName": "Icon Sapphire Top",
-        "canonical": "CGColor(red: 0.23, green: 0.29, blue: 0.40, alpha: 1.0)",
-        "tonalRamp": [
-          "#1a2130",
-          "#2b374d",
-          "#3b4a66",
-          "#586c8f",
-          "#788cb0",
-          "#9eafcc",
-          "#c8d3e6",
-          "#edf1f8"
-        ]
-      },
-      "icon-rail-blue": {
+      "icon-vermilion": {
         "role": "primary",
-        "displayName": "Icon Rail Blue",
-        "canonical": "CGColor(red: 0.04, green: 0.48, blue: 1.0, alpha: 1.0)",
+        "displayName": "Icon Vermilion",
+        "canonical": "sRGB #EE531C (CGColor)",
         "tonalRamp": [
-          "#041f47",
-          "#073678",
-          "#084fae",
-          "#0966e0",
-          "#0a7aff",
-          "#479dff",
-          "#8ec3ff",
-          "#dbeeff"
+          "#451504",
+          "#782609",
+          "#b0390f",
+          "#d44615",
+          "#ee531c",
+          "#f57a4e",
+          "#faa98c",
+          "#fde0d5"
         ]
       },
-      "icon-rail-sky": {
-        "role": "primary",
-        "displayName": "Icon Rail Sky",
-        "canonical": "CGColor(red: 0.32, green: 0.72, blue: 1.0, alpha: 1.0)",
+      "icon-bone": {
+        "role": "neutral",
+        "displayName": "Icon Bone",
+        "canonical": "sRGB #F2EFE9 (CGColor)",
         "tonalRamp": [
-          "#06253d",
-          "#0b426b",
-          "#13629c",
-          "#1f86cf",
-          "#52b8ff",
-          "#7ecaff",
-          "#b3e0ff",
-          "#e5f5ff"
+          "#262523",
+          "#42403c",
+          "#615e58",
+          "#827e76",
+          "#a6a198",
+          "#c7c2b8",
+          "#e0dcd4",
+          "#f2efe9"
         ]
       }
     },
@@ -356,7 +326,7 @@
       },
       {
         "name": "icon-tile-drop",
-        "value": "0 16px 30px rgba(0, 0, 0, 0.28)",
+        "value": "0 14px 28px rgba(0, 0, 0, 0.30)",
         "purpose": "Single soft drop shadow beneath the compiled 1024px app icon squircle tile in scripts/generate-icon.swift."
       }
     ],
