@@ -30,16 +30,11 @@ To stay out of the way of normal pointer movement:
 ### Homebrew (recommended)
 
 ```bash
-brew install --cask --no-quarantine gridness/oosama/touchy
-```
-
-This installs both `/Applications/Touchy.app` and the `touchy` CLI on your `PATH`.
-
-Because builds are ad-hoc signed without an Apple Developer certificate, passing `--no-quarantine` skips Gatekeeper quarantine prompts. If you download the DMG manually from [GitHub Releases](https://github.com/gridness/touchy/releases), strip the quarantine flag after copying to `/Applications`:
-
-```bash
+brew install --cask gridness/oosama/touchy
 xattr -dr com.apple.quarantine /Applications/Touchy.app
 ```
+
+This installs both `/Applications/Touchy.app` and the `touchy` CLI on your `PATH`. Because builds are ad-hoc signed without an Apple Developer certificate, clearing the quarantine attribute avoids Gatekeeper prompts on first launch. If you download the DMG manually from [GitHub Releases](https://github.com/gridness/touchy/releases), run the same `xattr` command after copying to `/Applications`.
 
 On first launch, click the Touchy menu bar icon and grant **Accessibility** permission in **System Settings > Privacy & Security > Accessibility**. Touchy stays paused until granted and starts working automatically as soon as you flip the switch.
 

@@ -177,8 +177,18 @@ final class AppController {
                 let snapshot = self.makeStatusSnapshotThreadSafe()
                 return IPCResponse(ok: true, status: snapshot)
             case .reload:
-                Task { @MainActor [weak self] in
-                    self?.reloadConfigFromDisk()
+                if let reloaded = try? self.configStore.load() {
+                    self.runtime.lock.lock()
+                    self.runtime.config = reloaded
+                    self.runtime.lock.unlock()
+                    self.recognizer.updateConfig(reloaded)
+                    Task { @MainActor [weak self] in
+                        self?.applyLocalConfig(reloaded, persist: false)
+                    }
+                } else {
+                    Task { @MainActor [weak self] in
+                        self?.reloadConfigFromDisk()
+                    }
                 }
                 return IPCResponse(ok: true, message: "Reloaded")
             case .quit:
