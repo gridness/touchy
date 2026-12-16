@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version without leading v (e.g. 0.1.0)"
+        description: "Release version without leading v (e.g. 1.0.0)"
         required: true
 
 permissions:
@@ -36,11 +36,35 @@ jobs:
       - name: Run tests
         run: swift test
 
-      - name: Build app and package DMG
+      - name: Build app bundle
         run: |
           chmod +x scripts/build-app.sh scripts/package-dmg.sh
           ./scripts/build-app.sh "${{ steps.version.outputs.version }}" dist
-          ./scripts/package-dmg.sh "${{ steps.version.outputs.version }}" dist
+
+      - name: Verify app bundle
+        run: |
+          APP="dist/Touchy.app"
+          CLI="${APP}/Contents/MacOS/touchy-cli"
+          EXPECTED="${{ steps.version.outputs.version }}"
+
+          codesign --verify --deep --strict "${APP}"
+          test -f "${APP}/Contents/Resources/Touchy.icns"
+
+          ACTUAL="$("${CLI}" --version)"
+          if [[ "${ACTUAL}" != "${EXPECTED}" ]]; then
+            echo "CLI version (${ACTUAL}) does not match expected (${EXPECTED})." >&2
+            exit 1
+          fi
+
+          "${CLI}" --help >/dev/null
+          diff -u <("${CLI}" completions bash) "${APP}/Contents/Resources/completions/touchy.bash"
+          diff -u <("${CLI}" completions zsh) "${APP}/Contents/Resources/completions/_touchy"
+          diff -u <("${CLI}" completions fish) "${APP}/Contents/Resources/completions/touchy.fish"
+          bash -n "${APP}/Contents/Resources/completions/touchy.bash"
+          zsh -n "${APP}/Contents/Resources/completions/_touchy"
+
+      - name: Package DMG
+        run: ./scripts/package-dmg.sh "${{ steps.version.outputs.version }}" dist
 
       - name: Publish GitHub Release
         env:

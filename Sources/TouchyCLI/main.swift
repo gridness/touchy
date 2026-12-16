@@ -32,6 +32,7 @@ func printUsage() {
       touchy start
       touchy quit
       touchy monitor [--raw]
+      touchy completions <bash|zsh|fish>
       touchy --version | --help
 
     Config keys for `config get/set`:
@@ -496,6 +497,14 @@ func runMonitor(args: [String], store: ConfigStore) throws {
     print("\nStopped monitor.")
 }
 
+func runCompletions(args: [String]) throws {
+    let shells = ShellCompletion.allCases.map(\.rawValue).joined(separator: "|")
+    guard args.count == 1, let shell = ShellCompletion(rawValue: args[0].lowercased()) else {
+        throw CLIError("Usage: touchy completions <\(shells)>")
+    }
+    print(shell.script)
+}
+
 func main() {
     let args = Array(CommandLine.arguments.dropFirst())
     guard let cmd = args.first else {
@@ -531,6 +540,8 @@ func main() {
             try runQuit()
         case "monitor":
             try runMonitor(args: rest, store: store)
+        case "completions", "completion":
+            try runCompletions(args: rest)
         default:
             throw CLIError("Unknown command '\(cmd)'. Run `touchy --help` for usage.")
         }

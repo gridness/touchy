@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:-0.1.0}"
+VERSION="${1:-1.0.0}"
 OUT_DIR="${2:-${ROOT_DIR}/dist}"
 APP_DIR="${OUT_DIR}/Touchy.app"
 
@@ -29,6 +29,16 @@ chmod +x "${APP_DIR}/Contents/MacOS/Touchy" "${APP_DIR}/Contents/MacOS/touchy-cl
 
 echo "==> Generating app icon..."
 swift "${ROOT_DIR}/scripts/generate-icon.swift" "${APP_DIR}/Contents/Resources/Touchy.icns"
+
+echo "==> Generating shell completions..."
+COMPLETIONS_DIR="${APP_DIR}/Contents/Resources/completions"
+mkdir -p "${COMPLETIONS_DIR}"
+"${CLI_BIN}" completions bash > "${COMPLETIONS_DIR}/touchy.bash"
+"${CLI_BIN}" completions zsh > "${COMPLETIONS_DIR}/_touchy"
+"${CLI_BIN}" completions fish > "${COMPLETIONS_DIR}/touchy.fish"
+test -s "${COMPLETIONS_DIR}/touchy.bash"
+test -s "${COMPLETIONS_DIR}/_touchy"
+test -s "${COMPLETIONS_DIR}/touchy.fish"
 
 cat > "${APP_DIR}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
