@@ -1,0 +1,529 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T05:25:00Z",
+  "title": "Design System: Touchy",
+  "extensions": {
+    "colorMeta": {
+      "system-accent": {
+        "role": "primary",
+        "displayName": "System Accent",
+        "canonical": "Color.accentColor (#0075ed light, #34c3ff dark)",
+        "tonalRamp": [
+          "#041f42",
+          "#07346d",
+          "#054b9e",
+          "#0062cb",
+          "#0075ed",
+          "#3695f8",
+          "#85bfff",
+          "#d8ebff"
+        ]
+      },
+      "badge-active-glyph": {
+        "role": "primary",
+        "displayName": "Badge Active Glyph",
+        "canonical": "Color.white (#ffffff)",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#666666",
+          "#888888",
+          "#ababab",
+          "#cccccc",
+          "#e6e6e6",
+          "#ffffff"
+        ]
+      },
+      "caution-amber": {
+        "role": "secondary",
+        "displayName": "Caution Amber",
+        "canonical": "Color.orange (#ff8d28 light, #ff9230 dark)",
+        "tonalRamp": [
+          "#3d1c03",
+          "#693307",
+          "#9c4e0b",
+          "#cf6c15",
+          "#ff8d28",
+          "#ffa95c",
+          "#ffcca0",
+          "#ffeedf"
+        ]
+      },
+      "error-crimson": {
+        "role": "secondary",
+        "displayName": "Error Crimson",
+        "canonical": "Color.red (#ff3b30 light, #ff453a dark)",
+        "tonalRamp": [
+          "#420906",
+          "#73120d",
+          "#a81d16",
+          "#dc2920",
+          "#ff3b30",
+          "#ff6d65",
+          "#ffa7a2",
+          "#ffe2e0"
+        ]
+      },
+      "glass-surface-light": {
+        "role": "neutral",
+        "displayName": "Glass Surface Light",
+        "canonical": "MenuBarExtra(.window) / NSGlassEffectView(.regular) Light (#eaeef1)",
+        "tonalRamp": [
+          "#212529",
+          "#3c4247",
+          "#5a6269",
+          "#7c858d",
+          "#a0a9b0",
+          "#c5cdd3",
+          "#eaeef1",
+          "#f4f7f9"
+        ]
+      },
+      "glass-surface-dark": {
+        "role": "neutral",
+        "displayName": "Glass Surface Dark",
+        "canonical": "MenuBarExtra(.window) / NSGlassEffectView(.regular) Dark (#222429)",
+        "tonalRamp": [
+          "#191b1f",
+          "#222429",
+          "#393d45",
+          "#565b66",
+          "#777d8a",
+          "#9ca2b0",
+          "#c7cbd4",
+          "#eceef2"
+        ]
+      },
+      "glass-badge-light": {
+        "role": "neutral",
+        "displayName": "Glass Badge Light",
+        "canonical": ".glassEffect(.regular.interactive(), in: .circle) Light (#f5f9fc)",
+        "tonalRamp": [
+          "#20252a",
+          "#3b434b",
+          "#59646e",
+          "#7a8793",
+          "#9eaab5",
+          "#c4ced8",
+          "#e3ebf2",
+          "#f5f9fc"
+        ]
+      },
+      "glass-badge-dark": {
+        "role": "neutral",
+        "displayName": "Glass Badge Dark",
+        "canonical": ".glassEffect(.regular.interactive(), in: .circle) Dark (#3f4148)",
+        "tonalRamp": [
+          "#1d1e22",
+          "#2f3137",
+          "#3f4148",
+          "#5d606a",
+          "#7e818d",
+          "#a2a5b1",
+          "#c9ccd5",
+          "#eeeff3"
+        ]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Ink Primary",
+        "canonical": "Color.primary (#242425 light, #e5e5e7 dark)",
+        "tonalRamp": [
+          "#1b1b1c",
+          "#242425",
+          "#424245",
+          "#636367",
+          "#85858a",
+          "#a8a8ad",
+          "#ceced2",
+          "#f0f0f2"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "Color.secondary (#6e7175 light, #989aa0 dark)",
+        "tonalRamp": [
+          "#222426",
+          "#3b3e41",
+          "#54575b",
+          "#6e7175",
+          "#8b8e93",
+          "#aaadb2",
+          "#cdd0d4",
+          "#eff0f2"
+        ]
+      },
+      "hairline-divider": {
+        "role": "neutral",
+        "displayName": "Hairline Divider",
+        "canonical": "SwiftUI Divider() (#d3d7d9 light, #38393e dark)",
+        "tonalRamp": [
+          "#212426",
+          "#3b4043",
+          "#585e62",
+          "#798084",
+          "#9ba2a6",
+          "#bcc2c5",
+          "#d3d7d9",
+          "#eff1f2"
+        ]
+      },
+      "row-hover": {
+        "role": "neutral",
+        "displayName": "Row Hover",
+        "canonical": "Color.primary.opacity(0.08)",
+        "tonalRamp": [
+          "#232325",
+          "#3e3e41",
+          "#5d5d61",
+          "#7d7d82",
+          "#9f9fa4",
+          "#c0c0c4",
+          "#dedee1",
+          "#f2f2f4"
+        ]
+      },
+      "row-pressed": {
+        "role": "neutral",
+        "displayName": "Row Pressed",
+        "canonical": "Color.primary.opacity(0.14)",
+        "tonalRamp": [
+          "#222224",
+          "#3c3c3f",
+          "#5a5a5e",
+          "#79797e",
+          "#9a9a9f",
+          "#bcbcc0",
+          "#dadadd",
+          "#f1f1f3"
+        ]
+      },
+      "hud-track": {
+        "role": "neutral",
+        "displayName": "HUD Track",
+        "canonical": "Color.primary.opacity(0.16) (#cbced1 light, #404246 dark)",
+        "tonalRamp": [
+          "#222427",
+          "#3b3e42",
+          "#585c61",
+          "#777c82",
+          "#989da3",
+          "#b6bbc0",
+          "#cbced1",
+          "#eef0f2"
+        ]
+      },
+      "hud-fill": {
+        "role": "neutral",
+        "displayName": "HUD Fill",
+        "canonical": "Color.primary.opacity(0.9) (#303132 light, #d2d2d3 dark)",
+        "tonalRamp": [
+          "#1e1f20",
+          "#303132",
+          "#4b4c4e",
+          "#6a6b6e",
+          "#8b8c8f",
+          "#adaeb1",
+          "#d2d2d3",
+          "#f1f1f2"
+        ]
+      },
+      "icon-sapphire-deep": {
+        "role": "neutral",
+        "displayName": "Icon Sapphire Deep",
+        "canonical": "CGColor(red: 0.09, green: 0.11, blue: 0.16, alpha: 1.0)",
+        "tonalRamp": [
+          "#171c29",
+          "#273045",
+          "#3c4966",
+          "#56668a",
+          "#7687ab",
+          "#9caac8",
+          "#c6d0e3",
+          "#ebf0f8"
+        ]
+      },
+      "icon-sapphire-mid": {
+        "role": "neutral",
+        "displayName": "Icon Sapphire Mid",
+        "canonical": "CGColor(red: 0.16, green: 0.20, blue: 0.28, alpha: 1.0)",
+        "tonalRamp": [
+          "#181f2d",
+          "#293347",
+          "#3e4d69",
+          "#596b8c",
+          "#788bad",
+          "#9daec9",
+          "#c7d2e4",
+          "#ecf0f8"
+        ]
+      },
+      "icon-sapphire-top": {
+        "role": "neutral",
+        "displayName": "Icon Sapphire Top",
+        "canonical": "CGColor(red: 0.23, green: 0.29, blue: 0.40, alpha: 1.0)",
+        "tonalRamp": [
+          "#1a2130",
+          "#2b374d",
+          "#3b4a66",
+          "#586c8f",
+          "#788cb0",
+          "#9eafcc",
+          "#c8d3e6",
+          "#edf1f8"
+        ]
+      },
+      "icon-rail-blue": {
+        "role": "primary",
+        "displayName": "Icon Rail Blue",
+        "canonical": "CGColor(red: 0.04, green: 0.48, blue: 1.0, alpha: 1.0)",
+        "tonalRamp": [
+          "#041f47",
+          "#073678",
+          "#084fae",
+          "#0966e0",
+          "#0a7aff",
+          "#479dff",
+          "#8ec3ff",
+          "#dbeeff"
+        ]
+      },
+      "icon-rail-sky": {
+        "role": "primary",
+        "displayName": "Icon Rail Sky",
+        "canonical": "CGColor(red: 0.32, green: 0.72, blue: 1.0, alpha: 1.0)",
+        "tonalRamp": [
+          "#06253d",
+          "#0b426b",
+          "#13629c",
+          "#1f86cf",
+          "#52b8ff",
+          "#7ecaff",
+          "#b3e0ff",
+          "#e5f5ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Master popover title (Touchy) and pushed subview titles (Left Edge, Right Edge, Settings)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Edge names, footer menu items, and detail/settings control labels."
+      },
+      "hud-symbol": {
+        "displayName": "HUD Symbol",
+        "purpose": "Dynamic SF Symbol glyph inside the floating Edge HUD pill."
+      },
+      "callout": {
+        "displayName": "Callout",
+        "purpose": "Edge action subtitles (Brightness, Volume, Off), keyboard shortcut hints, and external link icon."
+      },
+      "callout-semibold": {
+        "displayName": "Callout Semibold",
+        "purpose": "Accessibility prompt title, warning hand icon, and 28pt circular edge badge symbols."
+      },
+      "numeric-readout": {
+        "displayName": "Numeric Readout",
+        "purpose": "Tabular live slider values (1.2x, 8%, 4%) aligned trailing opposite slider labels."
+      },
+      "section-label": {
+        "displayName": "Section Label",
+        "purpose": "Compact section headers (Edges, Action, Gesture), trailing chevrons, and 24pt back chevron."
+      },
+      "hud-value": {
+        "displayName": "HUD Value",
+        "purpose": "Tabular 0 to 100 integer readout anchored inside the floating Edge HUD pill."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Single-line Accessibility helper copy and inline error captions."
+      }
+    },
+    "shadows": [
+      {
+        "name": "compositor-popover-shadow",
+        "value": "0 18px 40px rgba(0, 0, 0, 0.22)",
+        "purpose": "Native macOS 26 Tahoe MenuBarExtra(.window) compositor elevation beneath the 272pt Liquid Glass popover."
+      },
+      {
+        "name": "compositor-hud-shadow",
+        "value": "0 12px 28px rgba(0, 0, 0, 0.24)",
+        "purpose": "Native AppKit window shadow (panel.hasShadow = true) beneath the floating NSGlassEffectView edge HUD pill."
+      },
+      {
+        "name": "icon-tile-drop",
+        "value": "0 16px 30px rgba(0, 0, 0, 0.28)",
+        "purpose": "Single soft drop shadow beneath the compiled 1024px app icon squircle tile in scripts/generate-icon.swift."
+      }
+    ],
+    "motion": [
+      {
+        "name": "route-transition",
+        "value": "220ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "SwiftUI .snappy(duration: 0.22) horizontal slide and opacity crossfade between Root, Edge Detail, and Settings; degrades to opacity only under Reduce Motion."
+      },
+      {
+        "name": "badge-live-pulse",
+        "value": "160ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "SwiftUI .snappy(duration: 0.16) 1.08x scale pulse on the 28pt circular badge matching activeGestureEdge; disabled under Reduce Motion."
+      },
+      {
+        "name": "badge-press",
+        "value": "100ms ease-out",
+        "purpose": "Tactile 0.94x scale and 0.78 opacity press feedback on circular glass badges and the 24pt back button."
+      },
+      {
+        "name": "hud-appear",
+        "value": "140ms ease-out",
+        "purpose": "NSAnimationContext fade-in of the floating Edge HUD from alpha 0 to 1 on gesture engagement; snaps immediately under Reduce Motion."
+      },
+      {
+        "name": "hud-dwell",
+        "value": "750ms",
+        "purpose": "Hold delay after finger lift before starting Edge HUD dismissal."
+      },
+      {
+        "name": "hud-dismiss",
+        "value": "180ms ease-in-out",
+        "purpose": "NSAnimationContext fade-out of the floating Edge HUD from alpha 1 to 0 before orderOut; snaps immediately under Reduce Motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "popover-width",
+        "value": "272px"
+      },
+      {
+        "name": "hud-vertical",
+        "value": "44px x 176px"
+      },
+      {
+        "name": "hud-horizontal",
+        "value": "202px x 44px"
+      },
+      {
+        "name": "menubar-icon",
+        "value": "18px x 18px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Edge Toggle Badge (Active)",
+      "kind": "button",
+      "refersTo": "edge-badge-active",
+      "description": "28pt circular Liquid Glass quick-toggle badge in its enabled state with Color.accentColor fill and white SF Symbol.",
+      "html": "<button class=\"ds-edge-badge ds-edge-badge--active\" type=\"button\" aria-label=\"Toggle Right edge\" aria-pressed=\"true\"><svg class=\"ds-badge-icon\" viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M2.5 6.2h2.6l3.3-2.9a.6.6 0 0 1 1 .45v8.5a.6.6 0 0 1-1 .45L5.1 9.8H2.5a.8.8 0 0 1-.8-.8V7a.8.8 0 0 1 .8-.8Zm8.7-.4a.65.65 0 0 1 .92.05 3.6 3.6 0 0 1 0 4.3.65.65 0 1 1-.97-.86 2.3 2.3 0 0 0 0-2.58.65.65 0 0 1 .05-.91Zm1.9-1.7a.65.65 0 0 1 .92.04 6.1 6.1 0 0 1 0 7.72.65.65 0 1 1-.97-.87 4.8 4.8 0 0 0 0-5.98.65.65 0 0 1 .05-.91Z\"/></svg></button>",
+      "css": ".ds-edge-badge { width: 28px; height: 28px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.35); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; transition: transform 100ms ease-out, opacity 100ms ease-out, filter 120ms ease-out; } .ds-edge-badge--active { background: #0075ed; color: #ffffff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 3px rgba(0, 117, 237, 0.28); } .ds-edge-badge--active:hover { filter: brightness(1.06); } .ds-edge-badge--active:focus-visible { outline: 2px solid #0075ed; outline-offset: 2px; } .ds-edge-badge--active:active { transform: scale(0.94); opacity: 0.78; }"
+    },
+    {
+      "name": "Edge Toggle Badge (Inactive)",
+      "kind": "button",
+      "refersTo": "edge-badge-inactive",
+      "description": "28pt circular uncolored Liquid Glass badge used for unbound or disabled trackpad edges.",
+      "html": "<button class=\"ds-edge-badge ds-edge-badge--inactive\" type=\"button\" aria-label=\"Toggle Top edge\" aria-pressed=\"false\"><svg class=\"ds-badge-icon\" viewBox=\"0 0 16 16\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 8h10M5.5 5.5 3 8l2.5 2.5M10.5 5.5 13 8l-2.5 2.5\"/></svg></button>",
+      "css": ".ds-edge-badge { width: 28px; height: 28px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; transition: transform 100ms ease-out, opacity 100ms ease-out, background 120ms ease-out; } .ds-edge-badge--inactive { background: #f5f9fc; color: #6e7175; border: 1px solid rgba(36, 36, 37, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(0, 0, 0, 0.06); } .ds-edge-badge--inactive:hover { background: #edf3f8; color: #242425; } .ds-edge-badge--inactive:focus-visible { outline: 2px solid #0075ed; outline-offset: 2px; } .ds-edge-badge--inactive:active { transform: scale(0.94); opacity: 0.78; }"
+    },
+    {
+      "name": "Subview Back Button",
+      "kind": "nav",
+      "refersTo": "back-button",
+      "description": "24pt circular interactive Liquid Glass chevron button leading Edge Detail and Settings subview headers (bound to Escape).",
+      "html": "<button class=\"ds-back-btn\" type=\"button\" aria-label=\"Back\"><svg viewBox=\"0 0 12 12\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7.5 2.2 3.8 6l3.7 3.8\"/></svg></button>",
+      "css": ".ds-back-btn { width: 24px; height: 24px; border-radius: 9999px; background: #f5f9fc; color: #242425; border: 1px solid rgba(36, 36, 37, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(0, 0, 0, 0.06); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: transform 100ms ease-out, opacity 100ms ease-out, background 120ms ease-out; } .ds-back-btn:hover { background: #eaf0f5; } .ds-back-btn:focus-visible { outline: 2px solid #0075ed; outline-offset: 2px; } .ds-back-btn:active { transform: scale(0.94); opacity: 0.78; }"
+    },
+    {
+      "name": "Control Center Edge Row",
+      "kind": "nav",
+      "refersTo": "control-row",
+      "description": "Full-width 32pt-tall drill-in edge row paired beside an isolated 28pt circular toggle badge inside the 272pt popover.",
+      "html": "<div class=\"ds-edge-row-wrap\"><button class=\"ds-edge-badge-inline\" type=\"button\" aria-label=\"Toggle Left edge\" aria-pressed=\"true\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"currentColor\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"3\"/><path d=\"M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\"/></svg></button><button class=\"ds-control-row\" type=\"button\"><span class=\"ds-control-row-title\">Left</span><span class=\"ds-control-row-meta\">Brightness</span><svg class=\"ds-chevron\" viewBox=\"0 0 10 10\" width=\"9\" height=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 1.8 6.8 5 3.5 8.2\"/></svg></button></div>",
+      "css": ".ds-edge-row-wrap { width: 256px; display: flex; align-items: center; gap: 6px; padding: 2px 2px 2px 6px; background: #eaeef1; border-radius: 10px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; } .ds-edge-badge-inline { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.35); background: #0075ed; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: transform 100ms ease-out, opacity 100ms ease-out; } .ds-edge-badge-inline:active { transform: scale(0.94); opacity: 0.78; } .ds-edge-badge-inline:focus-visible { outline: 2px solid #0075ed; outline-offset: 2px; } .ds-control-row { flex: 1; min-height: 32px; padding: 0 6px; border: none; border-radius: 7px; background: transparent; color: #242425; display: flex; align-items: center; gap: 6px; cursor: pointer; text-align: left; transition: background 90ms ease-out; } .ds-control-row:hover { background: rgba(0, 0, 0, 0.08); } .ds-control-row:focus-visible { outline: 2px solid #0075ed; outline-offset: -2px; } .ds-control-row:active { background: rgba(0, 0, 0, 0.14); } .ds-control-row-title { font-size: 13px; font-weight: 400; line-height: 1.23; color: #242425; flex: 1; } .ds-control-row-meta { font-size: 12px; font-weight: 400; line-height: 1.25; color: #6e7175; } .ds-chevron { color: #6e7175; flex: 0 0 auto; }"
+    },
+    {
+      "name": "Footer Menu Row",
+      "kind": "button",
+      "refersTo": "footer-row",
+      "description": "28pt-tall native macOS popover footer action row with 7pt continuous hover fill and trailing disclosure or keyboard shortcut.",
+      "html": "<div class=\"ds-footer-stack\"><button class=\"ds-footer-row\" type=\"button\"><span>Settings</span><svg class=\"ds-footer-chevron\" viewBox=\"0 0 10 10\" width=\"9\" height=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 1.8 6.8 5 3.5 8.2\"/></svg></button><button class=\"ds-footer-row\" type=\"button\"><span>Quit Touchy</span><span class=\"ds-footer-shortcut\">⌘Q</span></button></div>",
+      "css": ".ds-footer-stack { width: 260px; display: flex; flex-direction: column; gap: 1px; padding: 6px; background: #eaeef1; border-radius: 10px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; } .ds-footer-row { width: 100%; min-height: 28px; padding: 0 8px; border: none; border-radius: 7px; background: transparent; color: #242425; font-size: 13px; font-weight: 400; line-height: 1.23; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 90ms ease-out; } .ds-footer-row:hover { background: rgba(0, 0, 0, 0.08); } .ds-footer-row:focus-visible { outline: 2px solid #0075ed; outline-offset: -2px; } .ds-footer-row:active { background: rgba(0, 0, 0, 0.14); } .ds-footer-chevron { color: #6e7175; } .ds-footer-shortcut { font-size: 12px; color: #6e7175; }"
+    },
+    {
+      "name": "Glass Action Button",
+      "kind": "button",
+      "refersTo": "glass-action-button",
+      "description": "Small SwiftUI .buttonStyle(.glass) capsule action used for Allow on the conditional Accessibility prompt row.",
+      "html": "<button class=\"ds-glass-btn\" type=\"button\">Allow</button>",
+      "css": ".ds-glass-btn { padding: 4px 10px; border-radius: 9999px; background: #f5f9fc; color: #242425; border: 1px solid rgba(36, 36, 37, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(0, 0, 0, 0.06); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; font-size: 12px; font-weight: 400; line-height: 1.25; cursor: pointer; transition: background 100ms ease-out, transform 100ms ease-out; } .ds-glass-btn:hover { background: #e8eff5; } .ds-glass-btn:focus-visible { outline: 2px solid #0075ed; outline-offset: 2px; } .ds-glass-btn:active { background: #dce5ed; transform: scale(0.97); }"
+    },
+    {
+      "name": "Floating Edge HUD (Vertical)",
+      "kind": "custom",
+      "refersTo": "hud-vertical",
+      "description": "44x176pt non-activating Liquid Glass capsule pill anchored 18pt off the left or right screen edge during vertical slides.",
+      "html": "<div class=\"ds-hud-v\" role=\"status\" aria-label=\"Volume 64 percent\"><svg class=\"ds-hud-icon\" viewBox=\"0 0 18 18\" width=\"16\" height=\"16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M2.8 7h2.9l3.7-3.3a.65.65 0 0 1 1.1.48v9.64a.65.65 0 0 1-1.1.48L5.7 11H2.8a.9.9 0 0 1-.9-.9V7.9a.9.9 0 0 1 .9-.9Zm9.8-.5a.7.7 0 0 1 1 .06 4.1 4.1 0 0 1 0 4.88.7.7 0 1 1-1.06-.92 2.7 2.7 0 0 0 0-3.04.7.7 0 0 1 .06-.98Z\"/></svg><div class=\"ds-hud-track-v\"><div class=\"ds-hud-fill-v\"></div></div><span class=\"ds-hud-val\">64</span></div>",
+      "css": ".ds-hud-v { width: 44px; height: 176px; box-sizing: border-box; padding: 12px 8px; border-radius: 22px; background: #222429; border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px; color: #e5e5e7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; } .ds-hud-icon { height: 18px; flex: 0 0 auto; } .ds-hud-track-v { width: 5px; height: 104px; border-radius: 2.5px; background: rgba(255, 255, 255, 0.16); display: flex; align-items: flex-end; overflow: hidden; } .ds-hud-fill-v { width: 5px; height: 67px; border-radius: 2.5px; background: rgba(255, 255, 255, 0.90); } .ds-hud-val { font-size: 10px; font-weight: 500; line-height: 1.4; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.82); }"
+    },
+    {
+      "name": "Floating Edge HUD (Horizontal)",
+      "kind": "custom",
+      "refersTo": "hud-horizontal",
+      "description": "202x44pt non-activating Liquid Glass capsule pill anchored 18pt off the top or bottom screen edge during horizontal slides.",
+      "html": "<div class=\"ds-hud-h\" role=\"status\" aria-label=\"Volume 100 percent\"><svg class=\"ds-hud-icon-h\" viewBox=\"0 0 18 18\" width=\"16\" height=\"16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M2.8 7h2.9l3.7-3.3a.65.65 0 0 1 1.1.48v9.64a.65.65 0 0 1-1.1.48L5.7 11H2.8a.9.9 0 0 1-.9-.9V7.9a.9.9 0 0 1 .9-.9Zm9.8-.5a.7.7 0 0 1 1 .06 4.1 4.1 0 0 1 0 4.88.7.7 0 1 1-1.06-.92 2.7 2.7 0 0 0 0-3.04.7.7 0 0 1 .06-.98Zm2.1-1.9a.7.7 0 0 1 1 .05 6.8 6.8 0 0 1 0 8.7.7.7 0 1 1-1.05-.93 5.4 5.4 0 0 0 0-6.84.7.7 0 0 1 .05-.98Z\"/></svg><div class=\"ds-hud-track-h\"><div class=\"ds-hud-fill-h\"></div></div><span class=\"ds-hud-val-h\">100</span></div>",
+      "css": ".ds-hud-h { width: 202px; height: 44px; box-sizing: border-box; padding: 10px 14px; border-radius: 22px; background: #222429; border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18); display: flex; align-items: center; gap: 10px; color: #e5e5e7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; } .ds-hud-icon-h { width: 18px; flex: 0 0 auto; } .ds-hud-track-h { width: 108px; height: 5px; border-radius: 2.5px; background: rgba(255, 255, 255, 0.16); overflow: hidden; } .ds-hud-fill-h { width: 108px; height: 5px; border-radius: 2.5px; background: rgba(255, 255, 255, 0.90); } .ds-hud-val-h { min-width: 26px; text-align: right; font-size: 10px; font-weight: 500; line-height: 1.4; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.82); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Control Center Module",
+    "overview": "Touchy sits inside the macOS 26 Tahoe menu bar alongside Apple's Wi-Fi, Sound, Display, and Bluetooth popovers. Every visible element comes straight from AppKit and SwiftUI Tahoe Liquid Glass materials, native SF Symbols, and standard macOS system controls (`MenuBarExtra(.window)`, `GlassEffectContainer`, `.glassEffect(.regular.interactive(), in: .circle)`, `.buttonStyle(.glass)`, and `NSGlassEffectView`). Nothing inside the popover invents custom cards, fake tab pills, nested boxes, or diagnostic banners.\n\nAll interaction fits inside a single 272pt-wide popover and a non-activating floating HUD pill anchored near the active screen edge. Opening the popover exposes the master switch, an optional inline Accessibility row only when permission is missing, the four trackpad edges (`Left`, `Right`, `Top`, `Bottom` in `TrackpadEdge.allCases` order under an `Edges` section label), and a two-row native menu footer (`Settings` and `Quit Touchy`). Clicking an edge's 28pt circular glass badge toggles it in place; clicking the row pushes right into per-edge controls (`Action`, `Sensitivity`, `Invert Direction`). No separate Settings window exists.\n\nA few small details in the shipped code differ from the initial surface brief and govern the system going forward: edge rows follow `TrackpadEdge.allCases` (`Left`, `Right`, `Top`, `Bottom`), the root view displays a `10pt` semibold `Edges` label above the list, the footer row reads `Settings` without an ellipsis because it pushes in with a chevron rather than opening a dialog, and the floating HUD hosts SwiftUI content inside AppKit `NSGlassEffectView(style: .regular)` rather than a SwiftUI `.glassEffect` background.",
+    "keyCharacteristics": [
+      "Native macOS 26 Tahoe Liquid Glass chrome on both the `272pt` `MenuBarExtra(.window)` popover and the `NSGlassEffectView` floating edge HUD.",
+      "Single active system accent (`Color.accentColor`) carried only by enabled circular edge badges, active switches, and slider fills.",
+      "Flat divider-separated hierarchy with zero inner cards, zero nested containers, and zero diagnostic readouts in the root view.",
+      "Strict separation between quick toggle (isolated `28pt` circular glass badge) and configuration drill-in (`32pt` full-width hover row).",
+      "Native Light Mode, Dark Mode, Increase Contrast, and Reduce Motion support via dynamic semantic SwiftUI tokens."
+    ],
+    "rules": [
+      {
+        "name": "The Single-Accent Glass Rule",
+        "body": "Only active controls carry chromatic accent color (`Color.accentColor` on enabled circular edge badges, active switches, and slider fills). Inactive edge badges stay uncolored Liquid Glass (`Color.clear` beneath `.glassEffect(.regular.interactive(), in: .circle)`), and the floating Edge HUD stays strictly monochromatic (`Color.primary` opacity tiers) so live feedback never competes with foreground content.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic-Over-Hex Rule",
+        "body": "Never hardcode light or dark hex values inside SwiftUI views. Express every runtime color through dynamic SwiftUI semantic tokens (`Color.primary`, `Color.secondary`, `Color.accentColor`, `Color.orange`, `Color.red`, `Color.white`) and opacity multipliers so Tahoe Light Mode, Dark Mode, and Increase Contrast work automatically. Hardcoded RGB stops belong only in offline raster generators (`scripts/generate-icon.swift`).",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Live-Value Rule",
+        "body": "Every number that updates during scrubbing or edge sliding (`Sensitivity`, `Edge Width`, `Deadzone`, and the `0` to `100` HUD readout) must apply `.monospacedDigit()` (`font-feature-settings: \"tnum\"`). Proportional digits jitter horizontally during continuous HID updates; audit any live numeric `Text` for `.monospacedDigit()`.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Boxed-Chrome Rule",
+        "body": "Never wrap popover sections, settings rows, or the Accessibility prompt in rounded cards, `.background(.quaternary)` panels, or bordered group boxes. Separate sections only with `14pt`-inset `Divider()` hairlines and spacing, reserving refractive glass capsules and circles strictly for discrete interactive badges, back navigation, glass action buttons, and the floating HUD.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the popover fixed at `272pt` width and align every primary text column to the `14pt` horizontal inset rail (`14pt` direct, `8pt + 6pt` on edge rows, `6pt + 8pt` on footer rows).",
+      "Do use genuine Tahoe Liquid Glass (`MenuBarExtra(.window)`, `GlassEffectContainer(spacing: 8)`, `.glassEffect(.regular.interactive(), in: .circle)`, `.buttonStyle(.glass)`, and `NSGlassEffectView(style: .regular)`) instead of manual blur or translucent grey rectangles.",
+      "Do isolate each edge's `28pt` circular toggle badge from its `32pt` drill-in row button so quick toggle never triggers row hover or navigation.",
+      "Do apply `.monospacedDigit()` (`tnum`) to every live numeric readout (`1.2×`, `8%`, `4%`, HUD `0` to `100`).",
+      "Do hide the Accessibility prompt row completely once `accessibilityGranted` turns true, and push per-edge tuning and settings into `.edge(...)` and `.settings` subviews.",
+      "Do guard route transitions, live badge pulses, and HUD fades against `accessibilityReduceMotion` / `accessibilityDisplayShouldReduceMotion`."
+    ],
+    "donts": [
+      "Don't wrap popover sections, edge rows, or settings controls in boxed cards, nested backgrounds, or bordered panels.",
+      "Don't add a separate macOS Settings window, custom tab bar, or diagnostic status strip (trackpad dimensions, HID frame rate, IPC socket path) to the popover.",
+      "Don't tint the floating Edge HUD with `Color.accentColor` or custom hues; keep the HUD pill monochromatic (`Color.primary` at `16%`, `82%`, and `90%` opacity).",
+      "Don't hardcode Light or Dark Mode hex colors inside SwiftUI views when a macOS semantic token (`Color.primary`, `Color.secondary`, `Color.accentColor`, `Color.orange`, `Color.red`) applies.",
+      "Don't add ellipses to push-in rows that already end with a `chevron.right` disclosure icon (`Settings`, not `Settings…`).",
+      "Don't allow `EdgeHUDPanel` to steal key focus or intercept pointer events (`canBecomeKey = false`, `ignoresMouseEvents = true`)."
+    ]
+  }
+}

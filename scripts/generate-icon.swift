@@ -3,7 +3,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-// Generates a crisp native macOS app icon (.icns) showing a rounded trackpad with glowing edge rails.
+// Generates an Apple Tahoe Liquid Glass trackpad icon (.icns) using a continuous superellipse squircle.
 guard CommandLine.arguments.count >= 2 else {
     fputs("Usage: generate-icon.swift <output.icns>\n", stderr)
     exit(1)
@@ -16,6 +16,31 @@ let iconsetDir = tmpRoot.appendingPathComponent("Touchy.iconset", isDirectory: t
 
 try FileManager.default.createDirectory(at: iconsetDir, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: tmpRoot) }
+
+/// Builds a smooth continuous superellipse (Apple squircle, n = 4.6) inside `rect`.
+func squirclePath(in rect: CGRect, exponent n: CGFloat = 4.6, segments: Int = 180) -> CGPath {
+    let path = CGMutablePath()
+    let rx = rect.width / 2.0
+    let ry = rect.height / 2.0
+    let cx = rect.midX
+    let cy = rect.midY
+    let inv = 2.0 / n
+
+    for i in 0...segments {
+        let t = (CGFloat(i) / CGFloat(segments)) * 2.0 * .pi
+        let ct = cos(t)
+        let st = sin(t)
+        let x = cx + rx * (ct >= 0 ? 1 : -1) * pow(abs(ct), inv)
+        let y = cy + ry * (st >= 0 ? 1 : -1) * pow(abs(st), inv)
+        if i == 0 {
+            path.move(to: CGPoint(x: x, y: y))
+        } else {
+            path.addLine(to: CGPoint(x: x, y: y))
+        }
+    }
+    path.closeSubpath()
+    return path
+}
 
 func drawIcon(pixelSize: Int) -> NSImage {
     let size = NSSize(width: pixelSize, height: pixelSize)
@@ -30,23 +55,36 @@ func drawIcon(pixelSize: Int) -> NSImage {
 
     ctx.setAllowsAntialiasing(true)
     ctx.setShouldAntialias(true)
+    let colorSpace = CGColorSpaceCreateDeviceRGB()
 
-    // macOS squircle-like outer rounded icon tile
-    let margin = s * 0.08
+    // macOS HIG continuous squircle canvas (824/1024 grid)
+    let margin = s * 0.098
     let tileRect = CGRect(x: margin, y: margin, width: s - margin * 2, height: s - margin * 2)
-    let tileRadius = tileRect.width * 0.225
-    let tilePath = CGPath(roundedRect: tileRect, cornerWidth: tileRadius, cornerHeight: tileRadius, transform: nil)
+    let tilePath = squirclePath(in: tileRect)
 
+    // Single soft drop elevation under tile (no extra outline stacked on top)
+    ctx.saveGState()
+    ctx.setShadow(
+        offset: CGSize(width: 0, height: -s * 0.016),
+        blur: s * 0.030,
+        color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.28)
+    )
+    ctx.addPath(tilePath)
+    ctx.setFillColor(CGColor(red: 0.14, green: 0.17, blue: 0.23, alpha: 1.0))
+    ctx.fillPath()
+    ctx.restoreGState()
+
+    // Liquid Glass tinted deep sapphire-slate gradient + soft top refraction sheen
     ctx.saveGState()
     ctx.addPath(tilePath)
     ctx.clip()
 
-    let colorSpace = CGColorSpaceCreateDeviceRGB()
     let bgColors = [
-        CGColor(red: 0.11, green: 0.13, blue: 0.18, alpha: 1.0),
-        CGColor(red: 0.17, green: 0.20, blue: 0.28, alpha: 1.0),
+        CGColor(red: 0.09, green: 0.11, blue: 0.16, alpha: 1.0),
+        CGColor(red: 0.16, green: 0.20, blue: 0.28, alpha: 1.0),
+        CGColor(red: 0.23, green: 0.29, blue: 0.40, alpha: 1.0),
     ] as CFArray
-    if let grad = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0.0, 1.0]) {
+    if let grad = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0.0, 0.58, 1.0]) {
         ctx.drawLinearGradient(
             grad,
             start: CGPoint(x: tileRect.midX, y: tileRect.minY),
@@ -54,70 +92,129 @@ func drawIcon(pixelSize: Int) -> NSImage {
             options: []
         )
     }
+
+    // Subtle upper optical glass reflection arc
+    let sheenRect = CGRect(
+        x: tileRect.minX - tileRect.width * 0.15,
+        y: tileRect.midY + tileRect.height * 0.08,
+        width: tileRect.width * 1.30,
+        height: tileRect.height * 0.72
+    )
+    let sheenColors = [
+        CGColor(red: 1, green: 1, blue: 1, alpha: 0.18),
+        CGColor(red: 1, green: 1, blue: 1, alpha: 0.0),
+    ] as CFArray
+    if let sheenGrad = CGGradient(colorsSpace: colorSpace, colors: sheenColors, locations: [0.0, 1.0]) {
+        ctx.saveGState()
+        ctx.addEllipse(in: sheenRect)
+        ctx.clip()
+        ctx.drawLinearGradient(
+            sheenGrad,
+            start: CGPoint(x: tileRect.midX, y: tileRect.maxY),
+            end: CGPoint(x: tileRect.midX, y: tileRect.midY),
+            options: []
+        )
+        ctx.restoreGState()
+    }
     ctx.restoreGState()
 
-    // Subtle tile rim highlight
-    ctx.saveGState()
-    ctx.addPath(tilePath)
-    ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.14))
-    ctx.setLineWidth(max(1.0, s * 0.008))
-    ctx.strokePath()
-    ctx.restoreGState()
-
-    // Inner trackpad plate
-    let padW = tileRect.width * 0.72
-    let padH = tileRect.height * 0.54
+    // Recessed frosted-glass trackpad plate (continuous superellipse)
+    let padW = tileRect.width * 0.74
+    let padH = tileRect.height * 0.56
     let padRect = CGRect(
         x: tileRect.midX - padW / 2,
         y: tileRect.midY - padH / 2,
         width: padW,
         height: padH
     )
-    let padRadius = padH * 0.16
-    let padPath = CGPath(roundedRect: padRect, cornerWidth: padRadius, cornerHeight: padRadius, transform: nil)
+    let padPath = squirclePath(in: padRect, exponent: 5.2)
 
     ctx.saveGState()
     ctx.addPath(padPath)
-    ctx.setFillColor(CGColor(red: 0.23, green: 0.27, blue: 0.36, alpha: 0.92))
-    ctx.fillPath()
-    ctx.addPath(padPath)
-    ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.24))
-    ctx.setLineWidth(max(1.0, s * 0.012))
-    ctx.strokePath()
+    ctx.clip()
+    let padColors = [
+        CGColor(red: 1, green: 1, blue: 1, alpha: 0.11),
+        CGColor(red: 1, green: 1, blue: 1, alpha: 0.22),
+    ] as CFArray
+    if let grad = CGGradient(colorsSpace: colorSpace, colors: padColors, locations: [0.0, 1.0]) {
+        ctx.drawLinearGradient(
+            grad,
+            start: CGPoint(x: padRect.midX, y: padRect.minY),
+            end: CGPoint(x: padRect.midX, y: padRect.maxY),
+            options: []
+        )
+    }
     ctx.restoreGState()
 
-    // Left glowing brightness rail (warm amber)
+    // Left and right Liquid Glass edge slider capsules
     let railW = padW * 0.095
-    let railH = padH * 0.62
-    let railInset = padW * 0.075
-    let leftRail = CGRect(
-        x: padRect.minX + railInset,
-        y: padRect.midY - railH / 2,
-        width: railW,
-        height: railH
-    )
-    let leftPath = CGPath(roundedRect: leftRail, cornerWidth: railW / 2, cornerHeight: railW / 2, transform: nil)
-    ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: s * 0.03, color: CGColor(red: 1.0, green: 0.74, blue: 0.24, alpha: 0.75))
-    ctx.addPath(leftPath)
-    ctx.setFillColor(CGColor(red: 1.0, green: 0.78, blue: 0.30, alpha: 1.0))
-    ctx.fillPath()
-    ctx.restoreGState()
+    let railH = padH * 0.64
+    let railInset = padW * 0.078
 
-    // Right glowing volume rail (crisp cyan-blue)
-    let rightRail = CGRect(
-        x: padRect.maxX - railInset - railW,
-        y: padRect.midY - railH / 2,
-        width: railW,
-        height: railH
-    )
-    let rightPath = CGPath(roundedRect: rightRail, cornerWidth: railW / 2, cornerHeight: railW / 2, transform: nil)
-    ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: s * 0.03, color: CGColor(red: 0.28, green: 0.76, blue: 1.0, alpha: 0.75))
-    ctx.addPath(rightPath)
-    ctx.setFillColor(CGColor(red: 0.35, green: 0.80, blue: 1.0, alpha: 1.0))
-    ctx.fillPath()
-    ctx.restoreGState()
+    let rails: [(CGRect, Double)] = [
+        (
+            CGRect(
+                x: padRect.minX + railInset,
+                y: padRect.midY - railH / 2,
+                width: railW,
+                height: railH
+            ),
+            0.54
+        ),
+        (
+            CGRect(
+                x: padRect.maxX - railInset - railW,
+                y: padRect.midY - railH / 2,
+                width: railW,
+                height: railH
+            ),
+            0.78
+        ),
+    ]
+
+    for (railRect, fillRatio) in rails {
+        let trackPath = CGPath(
+            roundedRect: railRect,
+            cornerWidth: railW / 2,
+            cornerHeight: railW / 2,
+            transform: nil
+        )
+        ctx.saveGState()
+        ctx.addPath(trackPath)
+        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.24))
+        ctx.fillPath()
+        ctx.restoreGState()
+
+        let fillH = railRect.height * CGFloat(fillRatio)
+        let fillRect = CGRect(
+            x: railRect.minX,
+            y: railRect.minY,
+            width: railRect.width,
+            height: fillH
+        )
+        let fillPath = CGPath(
+            roundedRect: fillRect,
+            cornerWidth: railW / 2,
+            cornerHeight: railW / 2,
+            transform: nil
+        )
+        ctx.saveGState()
+        ctx.addPath(fillPath)
+        ctx.clip()
+        let fillColors = [
+            CGColor(red: 0.04, green: 0.48, blue: 1.0, alpha: 1.0),
+            CGColor(red: 0.32, green: 0.72, blue: 1.0, alpha: 1.0),
+        ] as CFArray
+        if let fillGrad = CGGradient(colorsSpace: colorSpace, colors: fillColors, locations: [0.0, 1.0]) {
+            ctx.drawLinearGradient(
+                fillGrad,
+                start: CGPoint(x: fillRect.midX, y: fillRect.minY),
+                end: CGPoint(x: fillRect.midX, y: fillRect.maxY),
+                options: []
+            )
+        }
+        ctx.restoreGState()
+    }
 
     img.unlockFocus()
     return img

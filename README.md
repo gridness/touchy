@@ -22,7 +22,7 @@ To stay out of the way of normal pointer movement:
 ## Requirements
 
 - Apple Silicon Mac (`arm64`) with a built-in trackpad
-- macOS 14.0 or later
+- macOS 26.0 (Tahoe) or later
 - Accessibility permission (for cursor freezing while an edge slide is active)
 
 ## Install

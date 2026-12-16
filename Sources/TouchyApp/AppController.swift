@@ -2,6 +2,12 @@ import AppKit
 import Foundation
 import TouchyCore
 
+enum PopoverRoute: Equatable {
+    case root
+    case edge(TrackpadEdge)
+    case settings
+}
+
 /// Thread-safe runtime state shared between the high-frequency HID gesture queue and the MainActor UI.
 private final class GestureRuntime: @unchecked Sendable {
     let lock = NSLock()
@@ -27,8 +33,8 @@ final class AppController {
     var trackpadGeometry: TrackpadGeometry = .defaultMacBook
     var launchAtLogin: Bool = false
     var activeGestureEdge: TrackpadEdge?
-    var selectedEdge: TrackpadEdge = .right
-    var showTuning: Bool = false
+    var route: PopoverRoute = .root
+    var isNavigatingForward: Bool = true
     var lastError: String?
 
     private let configStore: ConfigStore
@@ -67,10 +73,6 @@ final class AppController {
         configStore.url.path
     }
 
-    var isOperational: Bool {
-        config.enabled && accessibilityGranted && multitouchActive
-    }
-
     func start() {
         guard !started else { return }
         started = true
@@ -106,6 +108,29 @@ final class AppController {
         var next = config
         mutate(&next)
         applyLocalConfig(next, persist: true)
+    }
+
+    func navigate(to next: PopoverRoute) {
+        isNavigatingForward = (next != .root)
+        route = next
+    }
+
+    func toggleEdgeQuick(_ edge: TrackpadEdge) {
+        let binding = config.binding(for: edge)
+        if binding.action == nil {
+            navigate(to: .edge(edge))
+            return
+        }
+        mutateConfig { cfg in
+            var b = cfg.binding(for: edge)
+            if !cfg.enabled {
+                cfg.enabled = true
+                b.enabled = true
+            } else {
+                b.enabled.toggle()
+            }
+            cfg.setBinding(b, for: edge)
+        }
     }
 
     func reloadConfigFromDisk() {

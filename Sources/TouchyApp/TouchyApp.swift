@@ -42,31 +42,27 @@ struct TouchyApp: App {
     }
 }
 
-/// Draws a crisp 18x18 template icon showing a trackpad outline with left/right edge rails.
+/// Crisp 18x18 macOS menu bar template icon matching SF Symbols optical stroke weight.
 private func makeMenuBarIcon(enabled: Bool, warning: Bool) -> NSImage {
     let size = NSSize(width: 18, height: 18)
     let image = NSImage(size: size, flipped: false) { _ in
-        let color: NSColor = enabled ? .black : NSColor.black.withAlphaComponent(0.45)
+        let color: NSColor = enabled ? .black : NSColor.black.withAlphaComponent(0.42)
         color.setStroke()
         color.setFill()
 
-        // Outer trackpad frame
-        let padRect = NSRect(x: 1.5, y: 3.0, width: 15.0, height: 12.0)
-        let padPath = NSBezierPath(roundedRect: padRect, xRadius: 2.6, yRadius: 2.6)
-        padPath.lineWidth = 1.35
+        let padRect = NSRect(x: 1.75, y: 3.25, width: 14.5, height: 11.5)
+        let padPath = NSBezierPath(roundedRect: padRect, xRadius: 2.8, yRadius: 2.8)
+        padPath.lineWidth = 1.25
         padPath.stroke()
 
-        // Left edge rail
-        let leftRail = NSBezierPath(roundedRect: NSRect(x: 3.6, y: 5.5, width: 1.6, height: 7.0), xRadius: 0.8, yRadius: 0.8)
+        let leftRail = NSBezierPath(roundedRect: NSRect(x: 3.7, y: 5.6, width: 1.5, height: 6.8), xRadius: 0.75, yRadius: 0.75)
         leftRail.fill()
 
-        // Right edge rail
-        let rightRail = NSBezierPath(roundedRect: NSRect(x: 12.8, y: 5.5, width: 1.6, height: 7.0), xRadius: 0.8, yRadius: 0.8)
+        let rightRail = NSBezierPath(roundedRect: NSRect(x: 12.8, y: 5.6, width: 1.5, height: 6.8), xRadius: 0.75, yRadius: 0.75)
         rightRail.fill()
 
         if warning {
-            // Small dot indicator in upper-right inside pad when waiting for Accessibility
-            let dot = NSBezierPath(ovalIn: NSRect(x: 7.7, y: 7.7, width: 2.6, height: 2.6))
+            let dot = NSBezierPath(ovalIn: NSRect(x: 7.8, y: 7.8, width: 2.4, height: 2.4))
             dot.fill()
         }
         return true

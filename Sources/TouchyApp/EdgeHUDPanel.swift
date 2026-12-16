@@ -10,99 +10,93 @@ final class EdgeHUDState {
     var label: String = "Volume"
     var value: Double = 0.5
     var isMuted: Bool = false
-    var isVisible: Bool = false
 }
 
-private struct EdgeHUDView: View {
+struct EdgeHUDContentView: View {
     let state: EdgeHUDState
 
     var body: some View {
         Group {
             if state.edge.isVertical {
-                verticalPill
+                verticalContent
             } else {
-                horizontalPill
+                horizontalContent
             }
         }
-        .opacity(state.isVisible ? 1.0 : 0.0)
-        .scaleEffect(state.isVisible ? 1.0 : 0.94)
-        .animation(.easeOut(duration: 0.14), value: state.isVisible)
     }
 
-    private var verticalPill: some View {
+    private var verticalContent: some View {
         VStack(spacing: 10) {
             Image(systemName: state.symbolName)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(state.isMuted ? .secondary : .primary)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(height: 18)
 
             GeometryReader { geo in
                 ZStack(alignment: .bottom) {
                     Capsule()
-                        .fill(Color.primary.opacity(0.14))
+                        .fill(Color.primary.opacity(0.16))
 
-                    Capsule()
-                        .fill(state.isMuted ? Color.secondary.opacity(0.45) : Color.primary.opacity(0.9))
-                        .frame(height: max(4, geo.size.height * CGFloat(clampedValue)))
+                    if hasActiveFill {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.9))
+                            .frame(height: max(5, geo.size.height * CGFloat(clampedValue)))
+                    }
                 }
             }
-            .frame(width: 6, height: 106)
+            .frame(width: 5, height: 104)
 
             Text("\(Int((clampedValue * 100).rounded()))")
-                .font(.system(size: 10, weight: .medium, design: .rounded).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(height: 12)
+                .font(.caption.weight(.medium).monospacedDigit())
+                .foregroundStyle(.primary.opacity(0.82))
+                .fixedSize()
+                .frame(height: 14)
         }
         .padding(.vertical, 12)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .frame(width: 44, height: 176)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(
-            Capsule()
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
-        )
-        .shadow(color: .black.opacity(0.22), radius: 12, x: 0, y: 4)
-        .padding(14)
     }
 
-    private var horizontalPill: some View {
+    private var horizontalContent: some View {
         HStack(spacing: 10) {
             Image(systemName: state.symbolName)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(state.isMuted ? .secondary : .primary)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 18)
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.primary.opacity(0.14))
+                        .fill(Color.primary.opacity(0.16))
 
-                    Capsule()
-                        .fill(state.isMuted ? Color.secondary.opacity(0.45) : Color.primary.opacity(0.9))
-                        .frame(width: max(4, geo.size.width * CGFloat(clampedValue)))
+                    if hasActiveFill {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.9))
+                            .frame(width: max(5, geo.size.width * CGFloat(clampedValue)))
+                    }
                 }
             }
-            .frame(width: 112, height: 6)
+            .frame(width: 108, height: 5)
 
             Text("\(Int((clampedValue * 100).rounded()))")
-                .font(.system(size: 10, weight: .medium, design: .rounded).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 22, alignment: .trailing)
+                .font(.caption.weight(.medium).monospacedDigit())
+                .foregroundStyle(.primary.opacity(0.82))
+                .fixedSize()
+                .frame(minWidth: 26, alignment: .trailing)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .frame(width: 196, height: 42)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(
-            Capsule()
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
-        )
-        .shadow(color: .black.opacity(0.22), radius: 12, x: 0, y: 4)
-        .padding(14)
+        .frame(width: 202, height: 44)
     }
 
     private var clampedValue: Double {
         min(max(state.value, 0.0), 1.0)
+    }
+
+    private var hasActiveFill: Bool {
+        !state.isMuted && clampedValue > 0.001
     }
 }
 
@@ -115,12 +109,15 @@ private final class NonActivatingHUDPanel: NSPanel {
 final class EdgeHUDController {
     private let state = EdgeHUDState()
     private var panel: NonActivatingHUDPanel?
-    private var hostingView: NSHostingView<EdgeHUDView>?
+    private var glassView: NSGlassEffectView?
+    private var hostingView: NSHostingView<EdgeHUDContentView>?
     private var hideWorkItem: DispatchWorkItem?
+    private var hideGeneration: UInt64 = 0
 
     func show(edge: TrackpadEdge, result: ActionUpdateResult) {
         hideWorkItem?.cancel()
         hideWorkItem = nil
+        hideGeneration &+= 1
 
         state.edge = edge
         state.symbolName = result.symbolName
@@ -130,20 +127,49 @@ final class EdgeHUDController {
 
         let panel = ensurePanel()
         position(panel: panel, for: edge)
+
+        let wasVisible = panel.isVisible && panel.alphaValue > 0.99
         if !panel.isVisible {
+            panel.alphaValue = 0.0
             panel.orderFrontRegardless()
         }
-        state.isVisible = true
+
+        if !wasVisible {
+            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            if reduceMotion {
+                panel.alphaValue = 1.0
+            } else {
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.14
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    panel.animator().alphaValue = 1.0
+                }
+            }
+        }
     }
 
     func scheduleHide(delay: TimeInterval = 0.75) {
         hideWorkItem?.cancel()
+        hideGeneration &+= 1
+        let expectedGen = hideGeneration
+
         let item = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.state.isVisible = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
-                guard let self, !self.state.isVisible else { return }
-                self.panel?.orderOut(nil)
+            guard let self, self.hideGeneration == expectedGen, let panel = self.panel else { return }
+            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            if reduceMotion {
+                panel.alphaValue = 0.0
+                panel.orderOut(nil)
+            } else {
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.18
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    panel.animator().alphaValue = 0.0
+                } completionHandler: { [weak self] in
+                    Task { @MainActor in
+                        guard let self, self.hideGeneration == expectedGen else { return }
+                        self.panel?.orderOut(nil)
+                    }
+                }
             }
         }
         hideWorkItem = item
@@ -153,7 +179,8 @@ final class EdgeHUDController {
     func hideImmediately() {
         hideWorkItem?.cancel()
         hideWorkItem = nil
-        state.isVisible = false
+        hideGeneration &+= 1
+        panel?.alphaValue = 0.0
         panel?.orderOut(nil)
     }
 
@@ -161,26 +188,38 @@ final class EdgeHUDController {
         if let panel {
             return panel
         }
+        let initialRect = NSRect(x: 0, y: 0, width: 44, height: 176)
         let panel = NonActivatingHUDPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 72, height: 204),
+            contentRect: initialRect,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = false
+        panel.hasShadow = true
         panel.ignoresMouseEvents = true
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
         panel.hidesOnDeactivate = false
+        panel.alphaValue = 0.0
 
-        let host = NSHostingView(rootView: EdgeHUDView(state: state))
+        let glass = NSGlassEffectView(frame: initialRect)
+        glass.style = .regular
+        glass.cornerRadius = 22
+        glass.autoresizingMask = [.width, .height]
+
+        let host = NSHostingView(rootView: EdgeHUDContentView(state: state))
         host.wantsLayer = true
         host.layer?.backgroundColor = NSColor.clear.cgColor
-        panel.contentView = host
+        host.frame = initialRect
+        host.autoresizingMask = [.width, .height]
+
+        glass.contentView = host
+        panel.contentView = glass
 
         self.panel = panel
+        self.glassView = glass
         self.hostingView = host
         return panel
     }
@@ -189,10 +228,12 @@ final class EdgeHUDController {
         let screen = targetScreen()
         let frame = screen.visibleFrame
         let size: NSSize = edge.isVertical
-            ? NSSize(width: 72, height: 204)
-            : NSSize(width: 224, height: 70)
+            ? NSSize(width: 44, height: 176)
+            : NSSize(width: 202, height: 44)
 
-        let inset: CGFloat = 6
+        glassView?.cornerRadius = min(size.width, size.height) / 2.0
+
+        let inset: CGFloat = 18
         let origin: NSPoint
         switch edge {
         case .left:

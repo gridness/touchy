@@ -3,231 +3,230 @@ import TouchyCore
 
 struct MenuBarPopoverView: View {
     @Bindable var controller: AppController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            headerSection
-
-            if !controller.accessibilityGranted {
-                accessibilityBanner
+        ZStack {
+            switch controller.route {
+            case .root:
+                rootView
+                    .transition(routeTransition)
+            case let .edge(edge):
+                edgeDetailView(edge: edge)
+                    .transition(routeTransition)
+            case .settings:
+                settingsView
+                    .transition(routeTransition)
             }
-
-            trackpadVisualizer
-
-            edgeListSection
-
-            Divider()
-
-            tuningDisclosure
-
-            if let error = controller.lastError {
-                Text(error)
-                    .font(.caption2)
-                    .foregroundStyle(.red)
-                    .lineLimit(2)
-            }
-
-            Divider()
-
-            footerSection
         }
-        .padding(14)
-        .frame(width: 316)
-    }
-
-    private var headerSection: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text("Touchy")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text("v\(TouchyConstants.version)")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                }
-                Text(statusSummaryText)
-                    .font(.caption2)
-                    .foregroundStyle(statusSummaryColor)
-            }
-            Spacer()
-            Toggle(
-                "",
-                isOn: Binding(
-                    get: { controller.config.enabled },
-                    set: { enabled in
-                        controller.mutateConfig { $0.enabled = enabled }
-                    }
-                )
-            )
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
+        .frame(width: 272)
+        .clipped()
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: controller.route)
+        .onDisappear {
+            RowHoverTracker.shared.hoveredID = nil
+            controller.isNavigatingForward = false
+            controller.route = .root
         }
     }
 
-    private var accessibilityBanner: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Image(systemName: "hand.raised.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Accessibility required")
-                    .font(.caption.weight(.semibold))
-                Text("Needed to freeze cursor during edge slides. Resumes automatically.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 4)
-            Button("Grant") {
-                controller.requestAccessibilityPermission()
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+    private var routeTransition: AnyTransition {
+        if reduceMotion {
+            return .opacity
         }
-        .padding(10)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(
-            RoundedRectangle(cornerRadius: 9)
-                .strokeBorder(Color.orange.opacity(0.35), lineWidth: 0.75)
+        let insertionEdge: Edge = controller.isNavigatingForward ? .trailing : .leading
+        let removalEdge: Edge = controller.isNavigatingForward ? .leading : .trailing
+        return .asymmetric(
+            insertion: .move(edge: insertionEdge).combined(with: .opacity),
+            removal: .move(edge: removalEdge).combined(with: .opacity)
         )
     }
 
-    private var trackpadVisualizer: some View {
-        let padHeight: CGFloat = 96
-        let stripThickness: CGFloat = max(8, CGFloat(controller.config.tuning.edgeWidth) * 105)
+    // MARK: - Root Control Center View
 
-        return GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let cornerInset: CGFloat = max(10, CGFloat(controller.config.tuning.cornerMargin) * h)
-
-            ZStack {
-                RoundedRectangle(cornerRadius: 11)
-                    .fill(Color.primary.opacity(0.05))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 11)
-                            .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
-                    )
-
-                // Center label
-                VStack(spacing: 2) {
-                    Text(controller.selectedEdge.displayName + " Edge")
-                        .font(.caption.weight(.semibold))
-                    Text(edgeActionLabel(for: controller.selectedEdge))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-
-                // Left strip
-                edgeStrip(edge: .left)
-                    .frame(width: stripThickness, height: max(20, h - cornerInset * 2))
-                    .position(x: stripThickness / 2 + 3, y: h / 2)
-
-                // Right strip
-                edgeStrip(edge: .right)
-                    .frame(width: stripThickness, height: max(20, h - cornerInset * 2))
-                    .position(x: w - stripThickness / 2 - 3, y: h / 2)
-
-                // Top strip
-                edgeStrip(edge: .top)
-                    .frame(width: max(30, w - cornerInset * 2.6), height: stripThickness)
-                    .position(x: w / 2, y: stripThickness / 2 + 3)
-
-                // Bottom strip
-                edgeStrip(edge: .bottom)
-                    .frame(width: max(30, w - cornerInset * 2.6), height: stripThickness)
-                    .position(x: w / 2, y: h - stripThickness / 2 - 3)
-            }
-        }
-        .frame(height: padHeight)
-    }
-
-    private func edgeStrip(edge: TrackpadEdge) -> some View {
-        let binding = controller.config.binding(for: edge)
-        let isSelected = controller.selectedEdge == edge
-        let isLive = controller.activeGestureEdge == edge
-
-        let fill: Color
-        if isLive {
-            fill = .accentColor
-        } else if binding.isActive && controller.config.enabled {
-            fill = isSelected ? .accentColor.opacity(0.85) : .accentColor.opacity(0.45)
-        } else if isSelected {
-            fill = Color.primary.opacity(0.24)
-        } else {
-            fill = Color.primary.opacity(0.10)
-        }
-
-        return Capsule()
-            .fill(fill)
-            .overlay(
-                Capsule()
-                    .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
-            )
-            .contentShape(Rectangle())
-            .onTapGesture {
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    controller.selectedEdge = edge
-                }
-            }
-    }
-
-    private var edgeListSection: some View {
-        VStack(spacing: 6) {
-            // Compact edge selector tabs with individual quick toggles
-            HStack(spacing: 5) {
-                ForEach(TrackpadEdge.allCases) { edge in
-                    let isSelected = controller.selectedEdge == edge
-                    let active = controller.config.binding(for: edge).isActive
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.14)) {
-                            controller.selectedEdge = edge
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(active ? Color.accentColor : Color.secondary.opacity(0.35))
-                                .frame(width: 5, height: 5)
-                            Text(edge.displayName)
-                                .font(.caption.weight(isSelected ? .semibold : .regular))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
-                        .background(
-                            isSelected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.04),
-                            in: RoundedRectangle(cornerRadius: 6)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(
-                                    isSelected ? Color.accentColor.opacity(0.6) : Color.clear,
-                                    lineWidth: 1
-                                )
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            selectedEdgeEditor
-        }
-    }
-
-    private var selectedEdgeEditor: some View {
-        let edge = controller.selectedEdge
-        let binding = controller.config.binding(for: edge)
-
-        return VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text("\(edge.displayName) edge")
-                    .font(.caption.weight(.semibold))
-                Text("(\(edge.axisHint))")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+    private var rootView: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Master header
+            HStack(alignment: .center) {
+                Text("Touchy")
+                    .font(.headline)
                 Spacer()
                 Toggle(
-                    "",
+                    "Enable Touchy",
+                    isOn: Binding(
+                        get: { controller.config.enabled },
+                        set: { enabled in
+                            controller.mutateConfig { $0.enabled = enabled }
+                        }
+                    )
+                )
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 10)
+
+            // Conditional flat inline Accessibility prompt (hidden once granted)
+            if !controller.accessibilityGranted {
+                sectionDivider
+                accessibilityRow
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+            }
+
+            sectionDivider
+
+            // Edges section (more space above heading than below)
+            Text("Edges")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+
+            GlassEffectContainer(spacing: 8) {
+                VStack(spacing: 2) {
+                    ForEach(TrackpadEdge.allCases) { edge in
+                        edgeRow(for: edge)
+                    }
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 8)
+
+            if let error = controller.lastError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 8)
+            }
+
+            sectionDivider
+
+            // Native full-width menu footer
+            VStack(spacing: 1) {
+                Button {
+                    RowHoverTracker.shared.hoveredID = nil
+                    controller.navigate(to: .settings)
+                } label: {
+                    HStack {
+                        Text("Settings")
+                            .font(.body)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(ControlCenterRowButtonStyle(id: "footer-settings"))
+
+                Button {
+                    controller.quitApp()
+                } label: {
+                    HStack {
+                        Text("Quit Touchy")
+                            .font(.body)
+                        Spacer()
+                        Text("⌘Q")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(ControlCenterRowButtonStyle(id: "footer-quit"))
+                .keyboardShortcut("q", modifiers: .command)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 6)
+        }
+    }
+
+    private var accessibilityRow: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "hand.raised.fill")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(.orange)
+                .frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Accessibility")
+                    .font(.callout.weight(.semibold))
+                Text("Freeze cursor on slide")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            Button("Allow") {
+                controller.requestAccessibilityPermission()
+            }
+            .buttonStyle(.glass)
+            .controlSize(.small)
+        }
+    }
+
+    private func edgeRow(for edge: TrackpadEdge) -> some View {
+        let binding = controller.config.binding(for: edge)
+        let isActive = binding.isActive && controller.config.enabled
+        let isLive = controller.activeGestureEdge == edge
+
+        return HStack(spacing: 6) {
+            // Circular Liquid Glass toggle badge (Control Center style, isolated from drill-in hover)
+            Button {
+                controller.toggleEdgeQuick(edge)
+            } label: {
+                edgeBadge(
+                    symbol: iconName(for: edge, action: binding.action),
+                    isActive: isActive,
+                    isLive: isLive
+                )
+            }
+            .buttonStyle(BadgePressButtonStyle())
+            .accessibilityLabel("Toggle \(edge.displayName) edge")
+            .accessibilityValue(rowValueText(for: binding))
+
+            // Scoped drill-in target with native hover + pressed state
+            Button {
+                RowHoverTracker.shared.hoveredID = nil
+                controller.navigate(to: .edge(edge))
+            } label: {
+                HStack(spacing: 6) {
+                    Text(edge.displayName)
+                        .font(.body)
+                        .foregroundStyle(controller.config.enabled ? .primary : .secondary)
+
+                    Spacer(minLength: 4)
+
+                    Text(rowValueText(for: binding))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(ControlCenterRowButtonStyle(id: "edge-\(edge.rawValue)", horizontalPadding: 6, minHeight: 32))
+            .accessibilityLabel("Configure \(edge.displayName) edge")
+        }
+        .padding(.leading, 6)
+        .padding(.trailing, 2)
+        .padding(.vertical, 2)
+    }
+
+    // MARK: - Edge Detail Subview
+
+    private func edgeDetailView(edge: TrackpadEdge) -> some View {
+        let binding = controller.config.binding(for: edge)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            subviewHeader(title: "\(edge.displayName) Edge") {
+                Toggle(
+                    "Enable \(edge.displayName) edge",
                     isOn: Binding(
                         get: { binding.enabled },
                         set: { enabled in
@@ -244,145 +243,173 @@ struct MenuBarPopoverView: View {
                 )
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.mini)
-            }
-
-            HStack {
-                Text("Action")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Picker(
-                    "",
-                    selection: Binding<String>(
-                        get: { binding.action?.rawValue ?? "none" },
-                        set: { raw in
-                            controller.mutateConfig { cfg in
-                                var b = cfg.binding(for: edge)
-                                if raw == "none" {
-                                    b.action = nil
-                                    b.enabled = false
-                                } else {
-                                    b.action = ActionID(rawValue: raw)
-                                    b.enabled = true
-                                }
-                                cfg.setBinding(b, for: edge)
-                            }
-                        }
-                    )
-                ) {
-                    Text("None").tag("none")
-                    ForEach(ActionID.builtIn) { action in
-                        Label(action.displayName, systemImage: action.symbolName)
-                            .tag(action.rawValue)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
                 .controlSize(.small)
-                .frame(width: 136)
             }
 
-            if binding.action != nil {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text("Sensitivity")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(String(format: "%.1fx", binding.sensitivity))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { binding.sensitivity },
-                            set: { val in
+            sectionDivider
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Action")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    Picker(
+                        "Action",
+                        selection: Binding<String>(
+                            get: { binding.action?.rawValue ?? "none" },
+                            set: { raw in
                                 controller.mutateConfig { cfg in
                                     var b = cfg.binding(for: edge)
-                                    b.sensitivity = val
+                                    if raw == "none" {
+                                        b.action = nil
+                                        b.enabled = false
+                                    } else {
+                                        b.action = ActionID(rawValue: raw)
+                                        b.enabled = true
+                                    }
                                     cfg.setBinding(b, for: edge)
                                 }
                             }
-                        ),
-                        in: 0.2...3.0,
-                        step: 0.1
-                    )
-                    .controlSize(.small)
+                        )
+                    ) {
+                        Text("Off").tag("none")
+                        ForEach(ActionID.builtIn) { action in
+                            Text(action.displayName).tag(action.rawValue)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
                 }
 
-                Toggle(
-                    "Invert direction",
-                    isOn: Binding(
-                        get: { binding.invert },
-                        set: { inv in
-                            controller.mutateConfig { cfg in
-                                var b = cfg.binding(for: edge)
-                                b.invert = inv
-                                cfg.setBinding(b, for: edge)
+                if binding.action != nil {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text("Sensitivity")
+                                    .font(.body)
+                                Spacer()
+                                Text(String(format: "%.1f×", binding.sensitivity))
+                                    .font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary)
                             }
+                            Slider(
+                                value: Binding(
+                                    get: { binding.sensitivity },
+                                    set: { val in
+                                        let snapped = (val * 10).rounded() / 10
+                                        controller.mutateConfig { cfg in
+                                            var b = cfg.binding(for: edge)
+                                            b.sensitivity = snapped
+                                            cfg.setBinding(b, for: edge)
+                                        }
+                                    }
+                                ),
+                                in: 0.2...3.0
+                            )
                         }
-                    )
-                )
-                .font(.caption)
-                .controlSize(.small)
+
+                        HStack {
+                            Text("Invert Direction")
+                                .font(.body)
+                            Spacer()
+                            Toggle(
+                                "Invert Direction",
+                                isOn: Binding(
+                                    get: { binding.invert },
+                                    set: { inv in
+                                        controller.mutateConfig { cfg in
+                                            var b = cfg.binding(for: edge)
+                                            b.invert = inv
+                                            cfg.setBinding(b, for: edge)
+                                        }
+                                    }
+                                )
+                            )
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                        }
+                    }
+                    .disabled(!binding.enabled)
+                    .opacity(binding.enabled ? 1.0 : 0.45)
+                }
             }
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 14)
         }
-        .padding(10)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private var tuningDisclosure: some View {
-        DisclosureGroup(isExpanded: $controller.showTuning) {
-            VStack(alignment: .leading, spacing: 9) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text("Edge strip width")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(Int((controller.config.tuning.edgeWidth * 100).rounded()))%")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { controller.config.tuning.edgeWidth },
-                            set: { val in
-                                controller.mutateConfig { $0.tuning.edgeWidth = val }
-                            }
-                        ),
-                        in: 0.03...0.20,
-                        step: 0.01
-                    )
-                    .controlSize(.small)
-                }
+    // MARK: - Settings Subview
 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text("Slide deadzone")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(Int((controller.config.tuning.deadzone * 100).rounded()))%")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { controller.config.tuning.deadzone },
-                            set: { val in
-                                controller.mutateConfig { $0.tuning.deadzone = val }
-                            }
-                        ),
-                        in: 0.01...0.12,
-                        step: 0.01
-                    )
-                    .controlSize(.small)
-                }
+    private var settingsView: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            subviewHeader(title: "Settings") {
+                EmptyView()
+            }
 
-                Toggle(
-                    "Floating HUD pill",
+            sectionDivider
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Gesture")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 12)
+                    .padding(.bottom, 6)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text("Edge Width")
+                                .font(.body)
+                            Spacer()
+                            Text("\(Int((controller.config.tuning.edgeWidth * 100).rounded()))%")
+                                .font(.callout.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(
+                            value: Binding(
+                                get: { controller.config.tuning.edgeWidth },
+                                set: { val in
+                                    let snapped = (val * 100).rounded() / 100
+                                    controller.mutateConfig { $0.tuning.edgeWidth = snapped }
+                                }
+                            ),
+                            in: 0.03...0.20
+                        )
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text("Deadzone")
+                                .font(.body)
+                            Spacer()
+                            Text("\(Int((controller.config.tuning.deadzone * 100).rounded()))%")
+                                .font(.callout.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(
+                            value: Binding(
+                                get: { controller.config.tuning.deadzone },
+                                set: { val in
+                                    let snapped = (val * 100).rounded() / 100
+                                    controller.mutateConfig { $0.tuning.deadzone = snapped }
+                                }
+                            ),
+                            in: 0.01...0.12
+                        )
+                    }
+                }
+                .padding(.bottom, 12)
+            }
+            .padding(.horizontal, 14)
+
+            sectionDivider
+
+            VStack(spacing: 10) {
+                toggleRow(
+                    title: "Edge HUD",
                     isOn: Binding(
                         get: { controller.config.feedback.showHUD },
                         set: { val in
@@ -390,11 +417,8 @@ struct MenuBarPopoverView: View {
                         }
                     )
                 )
-                .font(.caption)
-                .controlSize(.small)
-
-                Toggle(
-                    "Haptic tick at 0% / 100%",
+                toggleRow(
+                    title: "Bound Haptics",
                     isOn: Binding(
                         get: { controller.config.feedback.haptics },
                         set: { val in
@@ -402,91 +426,158 @@ struct MenuBarPopoverView: View {
                         }
                     )
                 )
-                .font(.caption)
-                .controlSize(.small)
-
-                Toggle(
-                    "Launch at Login",
+                toggleRow(
+                    title: "Launch at Login",
                     isOn: Binding(
                         get: { controller.launchAtLogin },
                         set: { controller.setLaunchAtLogin($0) }
                     )
                 )
-                .font(.caption)
-                .controlSize(.small)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
 
+            sectionDivider
+
+            Button {
+                controller.revealConfigInFinder()
+            } label: {
                 HStack {
-                    Text("~/.config/touchy/config.json")
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    Text("Reveal Config File")
+                        .font(.body)
                     Spacer()
-                    Button("Reveal") {
-                        controller.revealConfigInFinder()
-                    }
-                    .buttonStyle(.link)
-                    .font(.caption2)
+                    Image(systemName: "arrow.up.forward.square")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .padding(.top, 8)
-        } label: {
-            Text("Tuning & General")
-                .font(.caption.weight(.semibold))
+            .buttonStyle(ControlCenterRowButtonStyle(id: "settings-reveal"))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 6)
         }
     }
 
-    private var footerSection: some View {
-        HStack {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(statusDotColor)
-                    .frame(width: 7, height: 7)
-                Text(controller.trackpadConnected ? "Built-in trackpad" : "No built-in trackpad")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+    // MARK: - Shared Native Primitives
+
+    private func subviewHeader<Trailing: View>(
+        title: String,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                controller.navigate(to: .root)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
+                    .glassEffect(.regular.interactive(), in: .circle)
             }
+            .buttonStyle(BadgePressButtonStyle())
+            .accessibilityLabel("Back")
+            .keyboardShortcut(.escape, modifiers: [])
+
+            Text(title)
+                .font(.headline)
+
             Spacer()
-            Button("Quit") {
-                controller.quitApp()
+
+            trailing()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+    }
+
+    private func toggleRow(title: String, isOn: Binding<Bool>) -> some View {
+        HStack {
+            Text(title)
+                .font(.body)
+            Spacer()
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
+    }
+
+    private var sectionDivider: some View {
+        Divider()
+            .padding(.horizontal, 14)
+    }
+
+    private func edgeBadge(symbol: String, isActive: Bool, isLive: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(isActive ? Color.white : Color.secondary)
+            .frame(width: 28, height: 28)
+            .background(
+                Circle()
+                    .fill(isActive ? Color.accentColor : Color.clear)
+            )
+            .contentShape(Circle())
+            .glassEffect(.regular.interactive(), in: .circle)
+            .scaleEffect(isLive && !reduceMotion ? 1.08 : 1.0)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: isLive)
+    }
+
+    private func iconName(for edge: TrackpadEdge, action: ActionID?) -> String {
+        if let action {
+            return action.symbolName
+        }
+        return edge.isVertical ? "arrow.up.and.down" : "arrow.left.and.right"
+    }
+
+    private func rowValueText(for binding: EdgeBinding) -> String {
+        guard binding.enabled, let action = binding.action else {
+            return "Off"
+        }
+        return action.displayName
+    }
+}
+
+// MARK: - Native Hover & Pressed Row Button Styles
+
+@MainActor
+@Observable
+private final class RowHoverTracker {
+    static let shared = RowHoverTracker()
+    var hoveredID: String?
+}
+
+private struct ControlCenterRowButtonStyle: ButtonStyle {
+    let id: String
+    var horizontalPadding: CGFloat = 8
+    var minHeight: CGFloat = 28
+
+    func makeBody(configuration: Configuration) -> some View {
+        let tracker = RowHoverTracker.shared
+        let isHovered = tracker.hoveredID == id
+        let highlightOpacity: Double = configuration.isPressed ? 0.14 : (isHovered ? 0.08 : 0.0)
+
+        return configuration.label
+            .padding(.horizontal, horizontalPadding)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.primary.opacity(highlightOpacity))
+            )
+            .onHover { hovering in
+                if hovering {
+                    tracker.hoveredID = id
+                } else if tracker.hoveredID == id {
+                    tracker.hoveredID = nil
+                }
             }
-            .buttonStyle(.borderless)
-            .font(.caption)
-            .keyboardShortcut("q", modifiers: .command)
-        }
     }
+}
 
-    private func edgeActionLabel(for edge: TrackpadEdge) -> String {
-        let b = controller.config.binding(for: edge)
-        if !b.enabled { return "Disabled" }
-        return b.action?.displayName ?? "Unbound"
-    }
-
-    private var statusSummaryText: String {
-        if !controller.config.enabled {
-            return "Paused"
-        }
-        if !controller.accessibilityGranted {
-            return "Waiting for Accessibility"
-        }
-        if !controller.trackpadConnected {
-            return "No built-in trackpad detected"
-        }
-        let activeCount = TrackpadEdge.allCases.filter { controller.config.binding(for: $0).isActive }.count
-        return "Active · \(activeCount) edge\(activeCount == 1 ? "" : "s") bound"
-    }
-
-    private var statusSummaryColor: Color {
-        if !controller.config.enabled { return .secondary }
-        if !controller.accessibilityGranted { return .orange }
-        if !controller.trackpadConnected { return .secondary }
-        return .secondary
-    }
-
-    private var statusDotColor: Color {
-        if !controller.config.enabled { return .secondary }
-        if !controller.accessibilityGranted { return .orange }
-        if controller.multitouchActive { return .green }
-        return .red
+private struct BadgePressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.78 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
+            .animation(.easeOut(duration: 0.10), value: configuration.isPressed)
     }
 }
