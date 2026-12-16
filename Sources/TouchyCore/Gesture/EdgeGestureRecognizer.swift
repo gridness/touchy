@@ -4,18 +4,22 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
     public enum State: Equatable, Sendable {
         case idle
         case candidate(
-            fingerID: Int32,
+            pathIndex: Int32,
             edge: TrackpadEdge,
             action: ActionID,
             binding: EdgeBinding,
             startX: Double,
-            startY: Double
+            startY: Double,
+            lastX: Double,
+            lastY: Double
         )
         case active(
-            fingerID: Int32,
+            pathIndex: Int32,
             edge: TrackpadEdge,
             action: ActionID,
             binding: EdgeBinding,
+            lastX: Double,
+            lastY: Double,
             lastPrimary: Double,
             totalDelta: Double
         )
@@ -55,8 +59,7 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
     public func reset() -> [EdgeGestureEvent] {
         lock.lock()
         defer { lock.unlock() }
-        let events = abortActiveOrCandidateLocked(nextState: .idle)
-        return events
+        return abortActiveOrCandidateLocked(nextState: .idle)
     }
 
     public func process(frame: TouchFrame) -> [EdgeGestureEvent] {
@@ -94,12 +97,14 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
             }
             if let (edge, binding, action) = matchActiveEdgeLocked(x: contact.x, y: contact.y) {
                 state = .candidate(
-                    fingerID: contact.fingerID,
+                    pathIndex: contact.pathIndex,
                     edge: edge,
                     action: action,
                     binding: binding,
                     startX: contact.x,
-                    startY: contact.y
+                    startY: contact.y,
+                    lastX: contact.x,
+                    lastY: contact.y
                 )
                 return [.candidateStarted(edge: edge)]
             } else {
@@ -108,8 +113,10 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
                 return []
             }
 
-        case let .candidate(fingerID, edge, action, binding, startX, startY):
-            guard contact.fingerID == fingerID else {
+        case let .candidate(pathIndex, edge, action, binding, startX, startY, lastX, lastY):
+            // Track persistent pathIndex with position-continuity fallback (never volatile fingerID,
+            // which Apple firmware reclassifies mid-slide).
+            guard isSameContact(contact, expectedPathIndex: pathIndex, lastX: lastX, lastY: lastY) else {
                 return abortActiveOrCandidateLocked(nextState: .rejected)
             }
 
@@ -131,6 +138,16 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
             // Deadzone measured in physical-height-normalized units (~3mm at 0.04 on MacBook)
             let deadzonePhys = tuning.deadzone
             guard distPhys >= deadzonePhys else {
+                state = .candidate(
+                    pathIndex: contact.pathIndex,
+                    edge: edge,
+                    action: action,
+                    binding: binding,
+                    startX: startX,
+                    startY: startY,
+                    lastX: contact.x,
+                    lastY: contact.y
+                )
                 return []
             }
 
@@ -138,10 +155,12 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
             if angleDegrees <= tuning.maxAngleDegrees {
                 let currentPrimary = edge.isVertical ? contact.y : contact.x
                 state = .active(
-                    fingerID: fingerID,
+                    pathIndex: contact.pathIndex,
                     edge: edge,
                     action: action,
                     binding: binding,
+                    lastX: contact.x,
+                    lastY: contact.y,
                     lastPrimary: currentPrimary,
                     totalDelta: 0.0
                 )
@@ -150,8 +169,8 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
                 return abortActiveOrCandidateLocked(nextState: .rejected)
             }
 
-        case let .active(fingerID, edge, action, binding, lastPrimary, totalDelta):
-            guard contact.fingerID == fingerID else {
+        case let .active(pathIndex, edge, action, binding, lastX, lastY, lastPrimary, totalDelta):
+            guard isSameContact(contact, expectedPathIndex: pathIndex, lastX: lastX, lastY: lastY) else {
                 return abortActiveOrCandidateLocked(nextState: .rejected)
             }
 
@@ -161,10 +180,12 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
             let newTotal = totalDelta + signedDelta
 
             state = .active(
-                fingerID: fingerID,
+                pathIndex: contact.pathIndex,
                 edge: edge,
                 action: action,
                 binding: binding,
+                lastX: contact.x,
+                lastY: contact.y,
                 lastPrimary: currentPrimary,
                 totalDelta: newTotal
             )
@@ -176,11 +197,20 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
         }
     }
 
+    private func isSameContact(_ contact: TouchSample, expectedPathIndex: Int32, lastX: Double, lastY: Double) -> Bool {
+        if contact.pathIndex == expectedPathIndex {
+            return true
+        }
+        // Fallback: if firmware reassigns pathIndex without lifting a single finger,
+        // accept continuous nearby positions rather than aborting mid-slide.
+        return hypot(contact.x - lastX, contact.y - lastY) < 0.12
+    }
+
     private func abortActiveOrCandidateLocked(nextState: State) -> [EdgeGestureEvent] {
         let previous = state
         state = nextState
         switch previous {
-        case let .active(_, edge, action, _, _, _):
+        case let .active(_, edge, action, _, _, _, _, _):
             return [.ended(edge: edge, action: action)]
         case .candidate:
             return [.candidateCancelled]
@@ -198,14 +228,26 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
 
     private func matchActiveEdgeLocked(x: Double, y: Double) -> (TrackpadEdge, EdgeBinding, ActionID)? {
         let (widthX, widthY, corner) = edgeThresholdsLocked()
-        let inVerticalSpan = y >= corner && y <= (1.0 - corner)
-        let inHorizontalSpan = x >= corner && x <= (1.0 - corner)
+
+        // Apply corner exclusion only on corners shared with another active perpendicular edge.
+        let topActive = config.binding(for: .top).isActive
+        let bottomActive = config.binding(for: .bottom).isActive
+        let leftActive = config.binding(for: .left).isActive
+        let rightActive = config.binding(for: .right).isActive
+
+        let minY = bottomActive ? corner : 0.0
+        let maxY = topActive ? (1.0 - corner) : 1.0
+        let minX = leftActive ? corner : 0.0
+        let maxX = rightActive ? (1.0 - corner) : 1.0
+
+        let inVerticalSpan = y >= minY && y <= maxY
+        let inHorizontalSpan = x >= minX && x <= maxX
 
         let candidates: [(TrackpadEdge, Bool)] = [
-            (.left, x <= widthX && inVerticalSpan),
-            (.right, x >= (1.0 - widthX) && inVerticalSpan),
-            (.bottom, y <= widthY && inHorizontalSpan),
-            (.top, y >= (1.0 - widthY) && inHorizontalSpan),
+            (.left, leftActive && x <= widthX && inVerticalSpan),
+            (.right, rightActive && x >= (1.0 - widthX) && inVerticalSpan),
+            (.bottom, bottomActive && y <= widthY && inHorizontalSpan),
+            (.top, topActive && y >= (1.0 - widthY) && inHorizontalSpan),
         ]
 
         for (edge, matches) in candidates where matches {

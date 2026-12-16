@@ -462,8 +462,8 @@ func runMonitor(args: [String], store: ConfigStore) throws {
         if rawMode && !frame.contacts.isEmpty {
             let desc = frame.contacts.map { c in
                 String(
-                    format: "id=%d st=%u (%.3f,%.3f) maj=%.1fmm",
-                    c.fingerID, c.state.rawValue, c.x, c.y, c.majorAxisMM
+                    format: "path=%d id=%d st=%u (%.3f,%.3f) maj=%.1fmm",
+                    c.pathIndex, c.fingerID, c.state.rawValue, c.x, c.y, c.majorAxisMM
                 )
             }.joined(separator: " | ")
             print(String(format: "[%.3f] raw[%d]: %@", frame.timestamp, frame.contacts.count, desc))

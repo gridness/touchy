@@ -385,11 +385,14 @@ final class AppController {
             let showHUD = runtime.config.feedback.showHUD
             runtime.lock.unlock()
 
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.activeGestureEdge = edge
-                if showHUD {
-                    self.hudController.show(edge: edge, result: initialResult)
+            // Use DispatchQueue.main.async for strict FIFO ordering of engaged -> changed -> ended UI updates.
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.activeGestureEdge = edge
+                    if showHUD {
+                        self.hudController.show(edge: edge, result: initialResult)
+                    }
                 }
             }
 
@@ -417,13 +420,15 @@ final class AppController {
                 runtime.lock.unlock()
             }
 
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if shouldHaptic {
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                }
-                if feedback.showHUD {
-                    self.hudController.show(edge: edge, result: result)
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if shouldHaptic {
+                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    }
+                    if feedback.showHUD {
+                        self.hudController.show(edge: edge, result: result)
+                    }
                 }
             }
 
@@ -436,11 +441,13 @@ final class AppController {
             let showHUD = runtime.config.feedback.showHUD
             runtime.lock.unlock()
 
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.activeGestureEdge = nil
-                if showHUD {
-                    self.hudController.scheduleHide(delay: 0.75)
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.activeGestureEdge = nil
+                    if showHUD {
+                        self.hudController.scheduleHide(delay: 0.75)
+                    }
                 }
             }
         }

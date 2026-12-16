@@ -113,12 +113,14 @@ final class EdgeHUDController {
     private var hostingView: NSHostingView<EdgeHUDContentView>?
     private var hideWorkItem: DispatchWorkItem?
     private var hideGeneration: UInt64 = 0
+    private var isShowing: Bool = false
 
     func show(edge: TrackpadEdge, result: ActionUpdateResult) {
         hideWorkItem?.cancel()
         hideWorkItem = nil
         hideGeneration &+= 1
 
+        let edgeChanged = (state.edge != edge)
         state.edge = edge
         state.symbolName = result.symbolName
         state.label = result.label
@@ -126,21 +128,21 @@ final class EdgeHUDController {
         state.isMuted = result.isMuted
 
         let panel = ensurePanel()
-        position(panel: panel, for: edge)
-
-        let wasVisible = panel.isVisible && panel.alphaValue > 0.99
-        if !panel.isVisible {
-            panel.alphaValue = 0.0
+        if !isShowing || !panel.isVisible || edgeChanged {
+            position(panel: panel, for: edge)
             panel.orderFrontRegardless()
         }
 
-        if !wasVisible {
+        let needsShowTransition = !isShowing || !panel.isVisible || panel.alphaValue < 0.99
+        isShowing = true
+
+        if needsShowTransition {
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             if reduceMotion {
                 panel.alphaValue = 1.0
             } else {
                 NSAnimationContext.runAnimationGroup { ctx in
-                    ctx.duration = 0.14
+                    ctx.duration = 0.12
                     ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     panel.animator().alphaValue = 1.0
                 }
@@ -155,6 +157,7 @@ final class EdgeHUDController {
 
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.hideGeneration == expectedGen, let panel = self.panel else { return }
+            self.isShowing = false
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             if reduceMotion {
                 panel.alphaValue = 0.0
@@ -166,7 +169,7 @@ final class EdgeHUDController {
                     panel.animator().alphaValue = 0.0
                 } completionHandler: { [weak self] in
                     Task { @MainActor in
-                        guard let self, self.hideGeneration == expectedGen else { return }
+                        guard let self, self.hideGeneration == expectedGen, !self.isShowing else { return }
                         self.panel?.orderOut(nil)
                     }
                 }
@@ -180,6 +183,7 @@ final class EdgeHUDController {
         hideWorkItem?.cancel()
         hideWorkItem = nil
         hideGeneration &+= 1
+        isShowing = false
         panel?.alphaValue = 0.0
         panel?.orderOut(nil)
     }

@@ -137,9 +137,11 @@ struct EdgeGestureRecognizerTests {
         #expect(e2 == [.candidateCancelled])
     }
 
-    @Test("Corner margin rejects corner touches")
+    @Test("Corner margin rejects corner touches when both adjacent edges are active")
     func cornerZoneRejected() {
-        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+        var config = TouchyConfig.defaultConfig
+        config.setBinding(EdgeBinding(enabled: true, action: .brightness, sensitivity: 1.0, invert: false), for: .top)
+        let recognizer = EdgeGestureRecognizer(config: config, geometry: geometry)
 
         let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.97, y: 0.97, state: .makeTouch)]))
         #expect(e1.isEmpty)
@@ -190,5 +192,54 @@ struct EdgeGestureRecognizerTests {
 
         let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.96, y: 0.45, state: .makeTouch)]))
         #expect(e1.isEmpty)
+    }
+
+    @Test("Dynamic fingerID reclassification mid-slide does not abort gesture")
+    func fingerIDReclassificationMidSlide() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(id: 3, x: 0.951, y: 0.531, state: .makeTouch)]))
+        #expect(e1 == [.candidateStarted(edge: .right)])
+
+        // Reclassify fingerID during candidate (observed on macOS 27.3: id 7 -> 12 -> 7)
+        let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.008, contacts: [contact(id: 12, x: 0.951, y: 0.545)]))
+        #expect(e2.isEmpty)
+
+        let e3 = recognizer.process(frame: TouchFrame(timestamp: 1.016, contacts: [contact(id: 3, x: 0.951, y: 0.580)]))
+        #expect(e3 == [.engaged(edge: .right, action: .volume)])
+
+        // Reclassify fingerID mid-slide (observed on macOS 27.3: id 3 -> 1 -> 2)
+        let e4 = recognizer.process(frame: TouchFrame(timestamp: 1.024, contacts: [contact(id: 1, x: 0.949, y: 0.610)]))
+        #expect(e4.count == 1)
+        if case let .changed(edge, action, delta, _) = e4[0] {
+            #expect(edge == .right)
+            #expect(action == .volume)
+            #expect(delta > 0)
+        } else {
+            Issue.record("Expected continuous .changed after fingerID reclassification, got \(e4)")
+        }
+    }
+
+    @Test("Corner touch engages right edge when top edge is unbound, even with bezel roll-in")
+    func topRightCornerEngagesWhenTopUnbound() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(id: 12, x: 1.000, y: 0.996, state: .makeTouch)]))
+        #expect(e1 == [.candidateStarted(edge: .right)])
+
+        // Real bezel roll-in from trace: (1.000, 0.996) -> (0.985, 0.961) (~35 deg physical)
+        let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(id: 12, x: 0.985, y: 0.961)]))
+        #expect(e2 == [.engaged(edge: .right, action: .volume)])
+    }
+
+    @Test("Natural right-edge touch at x=0.900 engages with default edgeWidth")
+    func naturalRightEdgeAt090Engages() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(id: 2, x: 0.900, y: 0.359, state: .makeTouch)]))
+        #expect(e1 == [.candidateStarted(edge: .right)])
+
+        let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(id: 2, x: 0.898, y: 0.420)]))
+        #expect(e2 == [.engaged(edge: .right, action: .volume)])
     }
 }

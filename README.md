@@ -80,8 +80,8 @@ Stored at `~/.config/touchy/config.json`:
   "tuning": {
     "cornerMargin": 0.08,
     "deadzone": 0.04,
-    "edgeWidth": 0.08,
-    "maxAngleDegrees": 30,
+    "edgeWidth": 0.12,
+    "maxAngleDegrees": 42,
     "palmMaxAxisMM": 22
   },
   "version": 1

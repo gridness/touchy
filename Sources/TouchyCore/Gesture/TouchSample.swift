@@ -21,6 +21,7 @@ public enum TouchContactState: UInt32, Sendable, Equatable {
 }
 
 public struct TouchSample: Sendable, Equatable {
+    public let pathIndex: Int32
     public let fingerID: Int32
     public let x: Double
     public let y: Double
@@ -30,6 +31,7 @@ public struct TouchSample: Sendable, Equatable {
     public let state: TouchContactState
 
     public init(
+        pathIndex: Int32 = 1,
         fingerID: Int32,
         x: Double,
         y: Double,
@@ -38,6 +40,7 @@ public struct TouchSample: Sendable, Equatable {
         zTotal: Double = 1.0,
         state: TouchContactState = .touching
     ) {
+        self.pathIndex = pathIndex
         self.fingerID = fingerID
         self.x = x
         self.y = y
@@ -48,6 +51,7 @@ public struct TouchSample: Sendable, Equatable {
     }
 
     public init(mtTouch: TouchyMTTouch) {
+        self.pathIndex = mtTouch.pathIndex
         self.fingerID = mtTouch.fingerID
         self.x = Double(mtTouch.normalized.position.x)
         self.y = Double(mtTouch.normalized.position.y)

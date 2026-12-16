@@ -2,7 +2,7 @@ import Foundation
 
 public enum TouchyConstants {
     public static let appName = "Touchy"
-    public static let version = "0.2.0"
+    public static let version = "0.2.1"
     public static let bundleIdentifier = "dev.gridness.touchy"
     public static let configChangedNotification = Notification.Name("dev.gridness.touchy.configChanged")
 
@@ -141,10 +141,10 @@ public struct GestureTuning: Codable, Equatable, Sendable {
     public var palmMaxAxisMM: Double
 
     public init(
-        edgeWidth: Double = 0.08,
+        edgeWidth: Double = 0.12,
         cornerMargin: Double = 0.08,
         deadzone: Double = 0.04,
-        maxAngleDegrees: Double = 30.0,
+        maxAngleDegrees: Double = 42.0,
         palmMaxAxisMM: Double = 22.0
     ) {
         self.edgeWidth = min(max(edgeWidth, 0.03), 0.20)
