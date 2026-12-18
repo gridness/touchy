@@ -17,6 +17,9 @@ jobs:
   release:
     runs-on: macos-26
     timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha256: ${{ steps.publish.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -67,6 +70,7 @@ jobs:
         run: ./scripts/package-dmg.sh "${{ steps.version.outputs.version }}" dist
 
       - name: Publish GitHub Release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,6 +82,13 @@ jobs:
           if gh release view "${TAG}" >/dev/null 2>&1; then
             if [[ "${{ github.event_name }}" != "workflow_dispatch" ]] && gh release view "${TAG}" --json assets --jq '.assets[].name' | grep -qx "${DMG_NAME}"; then
               echo "Release asset ${DMG_NAME} already published for ${TAG}; keeping existing checksum."
+              PUBLISHED_DIGEST="$(gh release view "${TAG}" --json assets | jq -r --arg name "${DMG_NAME}" '.assets[] | select(.name == $name) | .digest // empty')"
+              SHA256="${PUBLISHED_DIGEST#sha256:}"
+              if [[ ! "${SHA256}" =~ ^[0-9a-f]{64}$ ]]; then
+                gh release download "${TAG}" -p "${DMG_NAME}.sha256" -O "${SHA}.published" --clobber
+                SHA256="$(awk '{print $1}' "${SHA}.published")"
+              fi
+              echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             gh release upload "${TAG}" "${DMG}" "${SHA}" --clobber
@@ -86,3 +97,102 @@ jobs:
               --title "Touchy ${TAG}" \
               --generate-notes
           fi
+          SHA256="$(awk '{print $1}' "${SHA}")"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
+  update-homebrew-cask:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    concurrency:
+      group: update-homebrew-cask
+      cancel-in-progress: false
+    steps:
+      - name: Check tap token
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [[ -z "${HOMEBREW_TAP_TOKEN}" ]]; then
+            echo "::error::Missing HOMEBREW_TAP_TOKEN secret (fine-grained PAT with Contents: write on gridness/homebrew-oosama)."
+            exit 1
+          fi
+
+      - name: Check out Homebrew tap
+        uses: actions/checkout@v4
+        with:
+          repository: gridness/homebrew-oosama
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+      - name: Update Casks/touchy.rb
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          SHA256: ${{ needs.release.outputs.sha256 }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          version = os.environ["VERSION"]
+          sha256 = os.environ["SHA256"]
+
+          version_pattern = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){1,2}"
+          if not re.fullmatch(version_pattern, version):
+              print(f"::notice::Skipping Homebrew cask bump for non-stable version {version!r}.")
+              sys.exit(0)
+          if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+              raise ValueError(f"Invalid SHA256 digest: {sha256!r}")
+
+          cask_path = Path("Casks/touchy.rb")
+          cask = cask_path.read_text()
+
+          version_re = rf'^  version "({version_pattern})"$'
+          sha_re = r'^  sha256 "[0-9a-f]{64}"$'
+          version_match = re.search(version_re, cask, re.MULTILINE)
+          sha_match = re.search(sha_re, cask, re.MULTILINE)
+          if version_match is None or sha_match is None:
+              raise ValueError("Could not find version and sha256 in Casks/touchy.rb")
+
+          current_version = version_match[1]
+          if tuple(map(int, version.split("."))) < tuple(map(int, current_version.split("."))):
+              print(f"::notice::Skipping downgrade from {current_version} to {version}.")
+              sys.exit(0)
+
+          updated = re.sub(version_re, f'  version "{version}"', cask, count=1, flags=re.MULTILINE)
+          updated = re.sub(sha_re, f'  sha256 "{sha256}"', updated, count=1, flags=re.MULTILINE)
+          if updated == cask:
+              print(f"Casks/touchy.rb is already at {version} with matching checksum.")
+              sys.exit(0)
+
+          cask_path.write_text(updated)
+          print(f"Updated Casks/touchy.rb to {version}.")
+          PY
+          ruby -c Casks/touchy.rb
+
+      - name: Commit and push cask update
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          git add Casks/touchy.rb
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "touchy ${VERSION}"
+
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+          done
+
+          echo "::error::Could not push Casks/touchy.rb update to main."
+          exit 1
