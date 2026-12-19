@@ -72,6 +72,16 @@ final class AppController {
             self.trackpadConnected = true
             self.recognizer.updateGeometry(geom)
         }
+        self.cursorFreezer.setOnCandidateClick { [weak self] in
+            guard let self else { return }
+            self.gestureQueue.async { [weak self] in
+                guard let self else { return }
+                let events = self.recognizer.cancelCandidate()
+                for event in events {
+                    self.processGestureEvent(event)
+                }
+            }
+        }
     }
 
     var configPath: String {
@@ -355,18 +365,18 @@ final class AppController {
     private nonisolated func handleTouchFrame(_ frame: TouchFrame) {
         gestureQueue.async { [weak self] in
             guard let self else { return }
-            self.cursorFreezer.touchHeartbeat()
             let events = self.recognizer.process(frame: frame)
             for event in events {
                 self.processGestureEvent(event)
             }
+            self.cursorFreezer.touchHeartbeat()
         }
     }
 
     private nonisolated func processGestureEvent(_ event: EdgeGestureEvent) {
         switch event {
         case let .candidateStarted(edge):
-            cursorFreezer.captureAnchor()
+            cursorFreezer.beginCandidateFreeze()
             // Prefetch baseline value on actionQueue during the deadzone (~50-150ms) so .engaged
             // displays the HUD immediately with zero CoreAudio stall on gestureQueue.
             runtime.lock.lock()
@@ -388,7 +398,7 @@ final class AppController {
             }
 
         case .candidateCancelled:
-            cursorFreezer.clearAnchor()
+            cursorFreezer.unfreeze()
             runtime.lock.lock()
             runtime.gestureGeneration &+= 1
             runtime.activeValue = nil

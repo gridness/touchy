@@ -2,7 +2,7 @@ import Foundation
 
 public enum TouchyConstants {
     public static let appName = "Touchy"
-    public static let version = "1.0.0"
+    public static let version = "1.0.1"
     public static let bundleIdentifier = "dev.gridness.touchy"
     public static let configChangedNotification = Notification.Name("dev.gridness.touchy.configChanged")
 
@@ -141,10 +141,10 @@ public struct GestureTuning: Codable, Equatable, Sendable {
     public var palmMaxAxisMM: Double
 
     public init(
-        edgeWidth: Double = 0.12,
+        edgeWidth: Double = 0.07,
         cornerMargin: Double = 0.08,
         deadzone: Double = 0.04,
-        maxAngleDegrees: Double = 42.0,
+        maxAngleDegrees: Double = 32.0,
         palmMaxAxisMM: Double = 22.0
     ) {
         self.edgeWidth = min(max(edgeWidth, 0.03), 0.20)
@@ -152,6 +152,26 @@ public struct GestureTuning: Codable, Equatable, Sendable {
         self.deadzone = min(max(deadzone, 0.01), 0.12)
         self.maxAngleDegrees = min(max(maxAngleDegrees, 10.0), 60.0)
         self.palmMaxAxisMM = min(max(palmMaxAxisMM, 14.0), 40.0)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case edgeWidth
+        case cornerMargin
+        case deadzone
+        case maxAngleDegrees
+        case palmMaxAxisMM
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = GestureTuning()
+        self.init(
+            edgeWidth: try c.decodeIfPresent(Double.self, forKey: .edgeWidth) ?? defaults.edgeWidth,
+            cornerMargin: try c.decodeIfPresent(Double.self, forKey: .cornerMargin) ?? defaults.cornerMargin,
+            deadzone: try c.decodeIfPresent(Double.self, forKey: .deadzone) ?? defaults.deadzone,
+            maxAngleDegrees: try c.decodeIfPresent(Double.self, forKey: .maxAngleDegrees) ?? defaults.maxAngleDegrees,
+            palmMaxAxisMM: try c.decodeIfPresent(Double.self, forKey: .palmMaxAxisMM) ?? defaults.palmMaxAxisMM
+        )
     }
 }
 

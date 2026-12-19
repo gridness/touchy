@@ -53,5 +53,23 @@ struct ConfigStoreTests {
         #expect(decoded.enabled == false)
         #expect(decoded.binding(for: .right).action == .volume)
         #expect(decoded.binding(for: .left).action == .brightness)
+        #expect(abs(decoded.tuning.edgeWidth - 0.07) < 0.0001)
+        #expect(abs(decoded.tuning.maxAngleDegrees - 32.0) < 0.0001)
+    }
+
+    @Test("Out-of-range tuning values in JSON are clamped on decode")
+    func outOfRangeTuningClampedOnDecode() throws {
+        let json = """
+        {
+          "tuning": {
+            "edgeWidth": 0.95,
+            "maxAngleDegrees": 90
+          }
+        }
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(TouchyConfig.self, from: json)
+        #expect(abs(decoded.tuning.edgeWidth - 0.20) < 0.0001)
+        #expect(abs(decoded.tuning.maxAngleDegrees - 60.0) < 0.0001)
+        #expect(abs(decoded.tuning.deadzone - 0.04) < 0.0001)
     }
 }

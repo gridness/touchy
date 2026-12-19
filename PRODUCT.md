@@ -16,7 +16,7 @@ Touchy is a macOS menu bar utility and companion CLI (`touchy`) that binds built
 
 ## Positioning
 
-Reads raw built-in trackpad contact frames (`MultitouchSupport`) with physical aspect-ratio deadzone and 30-degree angle filtering, freezing and warping the pointer back via Accessibility `CGEventTap` so 1-finger edge slides never disturb cursor position, clicks, taps, or multi-finger gestures.
+Reads raw built-in trackpad contact frames (`MultitouchSupport`) with physical aspect-ratio deadzone and 32-degree angle filtering, freezing pointer motion via Accessibility `CGEventTap` and cursor disassociation so 1-finger edge slides never disturb cursor position, clicks, taps, or multi-finger gestures.
 
 ## Operating Context
 

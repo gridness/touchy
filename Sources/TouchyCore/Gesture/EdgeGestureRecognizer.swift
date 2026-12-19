@@ -62,6 +62,18 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
         return abortActiveOrCandidateLocked(nextState: .idle)
     }
 
+    /// Rejects an in-progress candidate without affecting an already engaged slide or idle state.
+    @discardableResult
+    public func cancelCandidate() -> [EdgeGestureEvent] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard case .candidate = state else {
+            return []
+        }
+        state = .rejected
+        return [.candidateCancelled]
+    }
+
     public func process(frame: TouchFrame) -> [EdgeGestureEvent] {
         lock.lock()
         defer { lock.unlock() }
@@ -92,6 +104,12 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
 
         case .idle:
             guard config.enabled else {
+                state = .rejected
+                return []
+            }
+            // Only fresh touch-downs can arm an edge candidate; a mid-slide `.touching` frame
+            // after a momentary contact drop stays rejected until lift.
+            guard contact.state == .makeTouch else {
                 state = .rejected
                 return []
             }
@@ -128,7 +146,6 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
 
             let primaryPhys = edge.isVertical ? abs(physDY) : abs(physDX)
             let crossPhys = edge.isVertical ? abs(physDX) : abs(physDY)
-            let distPhys = hypot(primaryPhys, crossPhys)
 
             // Early cancel if finger leaves the edge strip inward before engaging
             if hasEscapedEdgeStripLocked(edge: edge, x: contact.x, y: contact.y) {
@@ -137,7 +154,18 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
 
             // Deadzone measured in physical-height-normalized units (~3mm at 0.04 on MacBook)
             let deadzonePhys = tuning.deadzone
-            guard distPhys >= deadzonePhys else {
+            let angleDegrees = (primaryPhys > 0 || crossPhys > 0)
+                ? atan2(crossPhys, primaryPhys) * 180.0 / .pi
+                : 0.0
+
+            // Cancel early on clear perpendicular movement (e.g. horizontal swipe inward from bezel)
+            // without cutting off small bezel roll-in before primary travel reaches deadzone.
+            if crossPhys >= deadzonePhys && angleDegrees > tuning.maxAngleDegrees {
+                return abortActiveOrCandidateLocked(nextState: .rejected)
+            }
+
+            // Require travel along the edge axis itself before engaging.
+            guard primaryPhys >= deadzonePhys else {
                 state = .candidate(
                     pathIndex: contact.pathIndex,
                     edge: edge,
@@ -151,7 +179,6 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
                 return []
             }
 
-            let angleDegrees = atan2(crossPhys, primaryPhys) * 180.0 / .pi
             if angleDegrees <= tuning.maxAngleDegrees {
                 let currentPrimary = edge.isVertical ? contact.y : contact.x
                 state = .active(
@@ -198,12 +225,16 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
     }
 
     private func isSameContact(_ contact: TouchSample, expectedPathIndex: Int32, lastX: Double, lastY: Double) -> Bool {
+        guard contact.state != .makeTouch else {
+            return false
+        }
+        let step = hypot(contact.x - lastX, contact.y - lastY)
         if contact.pathIndex == expectedPathIndex {
-            return true
+            return step < 0.20
         }
         // Fallback: if firmware reassigns pathIndex without lifting a single finger,
         // accept continuous nearby positions rather than aborting mid-slide.
-        return hypot(contact.x - lastX, contact.y - lastY) < 0.12
+        return step < 0.12
     }
 
     private func abortActiveOrCandidateLocked(nextState: State) -> [EdgeGestureEvent] {
@@ -261,7 +292,7 @@ public final class EdgeGestureRecognizer: @unchecked Sendable {
 
     private func hasEscapedEdgeStripLocked(edge: TrackpadEdge, x: Double, y: Double) -> Bool {
         let (widthX, widthY, _) = edgeThresholdsLocked()
-        let tolerance = 1.45
+        let tolerance = 1.20
         switch edge {
         case .left:
             return x > widthX * tolerance

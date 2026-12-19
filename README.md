@@ -14,7 +14,7 @@ All four edges can be enabled, disabled, inverted, and tuned from the menu bar p
 Touchy reads raw touch frames from the built-in trackpad via `MultitouchSupport` and controls volume (`CoreAudio`) and built-in display brightness (`DisplayServices`) continuously.
 
 To stay out of the way of normal pointer movement:
-- A slide only starts if a single finger lands inside an active edge strip (outside the corners) and travels past a small deadzone within a 30 degree cone of the edge axis.
+- A slide only starts if a single finger lands inside an active edge strip (outside the corners) and travels past a small deadzone along the edge axis within a 32 degree cone.
 - Once engaged, Touchy freezes cursor movement through an Accessibility `CGEventTap` and warps the pointer back to the touch-down point.
 - Taps, inward cursor moves, center-to-edge drifts, palms, and multi-finger gestures pass through untouched.
 - A slim translucent HUD pill appears near the active screen edge, with a haptic tick at 0% and 100%.
@@ -83,8 +83,8 @@ Stored at `~/.config/touchy/config.json`:
   "tuning": {
     "cornerMargin": 0.08,
     "deadzone": 0.04,
-    "edgeWidth": 0.12,
-    "maxAngleDegrees": 42,
+    "edgeWidth": 0.07,
+    "maxAngleDegrees": 32,
     "palmMaxAxisMM": 22
   },
   "version": 1
@@ -97,11 +97,11 @@ Requires Swift 6 (Xcode or macOS Command Line Tools):
 
 ```bash
 swift test
-./scripts/build-app.sh 1.0.0
-./scripts/package-dmg.sh 1.0.0
+./scripts/build-app.sh 1.0.1
+./scripts/package-dmg.sh 1.0.1
 ```
 
-Outputs land in `dist/Touchy.app` and `dist/Touchy_1.0.0_arm64.dmg`.
+Outputs land in `dist/Touchy.app` and `dist/Touchy_1.0.1_arm64.dmg`.
 
 ## License
 

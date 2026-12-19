@@ -227,19 +227,74 @@ struct EdgeGestureRecognizerTests {
         let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(id: 12, x: 1.000, y: 0.996, state: .makeTouch)]))
         #expect(e1 == [.candidateStarted(edge: .right)])
 
-        // Real bezel roll-in from trace: (1.000, 0.996) -> (0.985, 0.961) (~35 deg physical)
+        // Real bezel roll-in from trace: (1.000, 0.996) -> (0.985, 0.961) (~1.8mm inward, dy=0.035 < 0.04)
+        // Stays candidate instead of cancelling or engaging prematurely.
         let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(id: 12, x: 0.985, y: 0.961)]))
-        #expect(e2 == [.engaged(edge: .right, action: .volume)])
+        #expect(e2.isEmpty)
+
+        // Continuing downward past primary deadzone (dy=0.041 >= 0.04, ~31.1 deg) engages.
+        let e3 = recognizer.process(frame: TouchFrame(timestamp: 1.028, contacts: [contact(id: 12, x: 0.985, y: 0.955)]))
+        #expect(e3 == [.engaged(edge: .right, action: .volume)])
     }
 
-    @Test("Natural right-edge touch at x=0.900 engages with default edgeWidth")
-    func naturalRightEdgeAt090Engages() {
+    @Test("Inward right-side touches around 10-13mm (x=0.894..0.913) do not engage with defaults")
+    func inwardRightSideTouchesRejected() {
         let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
 
-        let e1 = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(id: 2, x: 0.900, y: 0.359, state: .makeTouch)]))
-        #expect(e1 == [.candidateStarted(edge: .right)])
+        // Captured misfire #9: x=0.913 (10.6mm), 39.5 deg diagonal inward cursor swipe
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(id: 3, x: 0.913, y: 0.195, state: .makeTouch)])).isEmpty)
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.08, contacts: [contact(id: 3, x: 0.891, y: 0.239)])).isEmpty)
+        _ = recognizer.process(frame: TouchFrame(timestamp: 1.10, contacts: []))
 
-        let e2 = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(id: 2, x: 0.898, y: 0.420)]))
-        #expect(e2 == [.engaged(edge: .right, action: .volume)])
+        // Captured misfire #10 / #14 / #15: x=0.894..0.899 (12.3..12.9mm) vertical slides
+        for x in [0.899, 0.896, 0.894] {
+            #expect(recognizer.process(frame: TouchFrame(timestamp: 2.0, contacts: [contact(x: x, y: 0.45, state: .makeTouch)])).isEmpty)
+            #expect(recognizer.process(frame: TouchFrame(timestamp: 2.05, contacts: [contact(x: x, y: 0.52)])).isEmpty)
+            _ = recognizer.process(frame: TouchFrame(timestamp: 2.10, contacts: []))
+        }
+    }
+
+    @Test("Diagonal swipe does not engage before primary-axis deadzone even with custom wide strip")
+    func diagonalSwipeRequiresPrimaryDeadzone() {
+        var config = TouchyConfig.defaultConfig
+        config.tuning.edgeWidth = 0.12
+        let recognizer = EdgeGestureRecognizer(config: config, geometry: geometry)
+
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.90, y: 0.50, state: .makeTouch)])) == [.candidateStarted(edge: .right)])
+        // dx=-0.015 (phys 0.0247), dy=0.032 (phys 0.032): hypot=0.0404 >= 0.04, primary=0.032 < 0.04
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(x: 0.885, y: 0.532)])).isEmpty)
+    }
+
+    @Test("Candidate requires makeTouch from idle so mid-slide touching frame cannot re-arm")
+    func touchingWithoutMakeTouchRejectedFromIdle() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.98, y: 0.50, state: .touching)])).isEmpty)
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(x: 0.98, y: 0.60, state: .touching)])).isEmpty)
+    }
+
+    @Test("Same pathIndex teleporting across trackpad aborts active gesture")
+    func samePathIndexJumpAbortsActive() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        _ = recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.98, y: 0.40, state: .makeTouch)]))
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(x: 0.98, y: 0.46)])) == [.engaged(edge: .right, action: .volume)])
+
+        let jumped = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: [contact(x: 0.50, y: 0.46)]))
+        #expect(jumped == [.ended(edge: .right, action: .volume)])
+    }
+
+    @Test("cancelCandidate rejects candidate without affecting active gesture")
+    func cancelCandidateOnlyCancelsCandidate() {
+        let recognizer = EdgeGestureRecognizer(config: .defaultConfig, geometry: geometry)
+
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.0, contacts: [contact(x: 0.98, y: 0.40, state: .makeTouch)])) == [.candidateStarted(edge: .right)])
+        #expect(recognizer.cancelCandidate() == [.candidateCancelled])
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.01, contacts: [contact(x: 0.98, y: 0.50)])).isEmpty)
+
+        _ = recognizer.process(frame: TouchFrame(timestamp: 1.02, contacts: []))
+        _ = recognizer.process(frame: TouchFrame(timestamp: 1.03, contacts: [contact(x: 0.98, y: 0.40, state: .makeTouch)]))
+        #expect(recognizer.process(frame: TouchFrame(timestamp: 1.04, contacts: [contact(x: 0.98, y: 0.46)])) == [.engaged(edge: .right, action: .volume)])
+        #expect(recognizer.cancelCandidate().isEmpty)
     }
 }
