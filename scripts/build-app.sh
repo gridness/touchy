@@ -32,7 +32,12 @@ ICON_PID=$!
 echo "==> Building Touchy v${VERSION} (${BUILD_CONFIG}, arm64)..."
 swift build -c "${BUILD_CONFIG}" --arch arm64 --disable-index-store
 
-BIN_DIR="$(swift build -c "${BUILD_CONFIG}" --arch arm64 --show-bin-path)"
+CANDIDATE_BIN_DIR=".build/arm64-apple-macosx/${BUILD_CONFIG}"
+if [[ -x "${CANDIDATE_BIN_DIR}/Touchy" && -x "${CANDIDATE_BIN_DIR}/touchy-cli" ]]; then
+    BIN_DIR="${CANDIDATE_BIN_DIR}"
+else
+    BIN_DIR="$(swift build -c "${BUILD_CONFIG}" --arch arm64 --show-bin-path)"
+fi
 APP_BIN="${BIN_DIR}/Touchy"
 CLI_BIN="${BIN_DIR}/touchy-cli"
 
