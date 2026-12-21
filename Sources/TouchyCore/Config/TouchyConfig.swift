@@ -2,7 +2,7 @@ import Foundation
 
 public enum TouchyConstants {
     public static let appName = "Touchy"
-    public static let version = "1.0.1" // x-release-please-version
+    public static let version = "1.1.0" // x-release-please-version
     public static let bundleIdentifier = "dev.gridness.touchy"
     public static let configChangedNotification = Notification.Name("dev.gridness.touchy.configChanged")
 
