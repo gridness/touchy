@@ -25,7 +25,7 @@ Lives permanently in the macOS 26+ Tahoe menu bar as an `LSUIElement` accessory 
 ## Capabilities and Constraints
 
 - Requires Apple Silicon (`arm64`) Mac with built-in trackpad and macOS 26.0 (Tahoe) or later.
-- Native Swift 6 via SwiftPM with zero third-party dependencies, ad-hoc signed, distributed as DMG via GitHub Releases (`gridness/touchy`, MPL-2.0) and Homebrew Cask (`gridness/homebrew-oosama`).
+- Native Swift 6 via SwiftPM with zero third-party dependencies, ad-hoc signed, distributed as DMG via GitHub Releases (`gridness/touchy`, KPLNC-1.0) and Homebrew Cask (`gridness/homebrew-oosama`).
 - All 4 edges (`left`, `right`, `top`, `bottom`) are configurable and individually toggleable; defaults are `right` = volume (`CoreAudio`, mutes at 0%), `left` = brightness (`DisplayServices`), `top` and `bottom` = unbound.
 - Extensible `ContinuousAction` protocol.
 - Everything lives inside the menu bar popover (no separate Settings window), plus a non-activating floating HUD pill anchored near the active screen edge and optional 0%/100% haptic bound tick.

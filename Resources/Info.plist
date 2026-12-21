@@ -29,7 +29,7 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026 gridness. Licensed under MPL-2.0.</string>
+    <string>Copyright © 2026 gridness. Licensed under KPLNC-1.0.</string>
     <key>SUFeedURL</key>
     <string>https://github.com/gridness/touchy/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>

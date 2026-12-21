@@ -105,4 +105,4 @@ Outputs land in `dist/Touchy.app` and `dist/Touchy_<version>_arm64.dmg`.
 
 ## License
 
-Licensed under the [Mozilla Public License 2.0](LICENSE).
+Licensed under the [King Public License No Claude 1.0 (KPLNC-1.0)](LICENSE).
