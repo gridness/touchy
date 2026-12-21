@@ -2,12 +2,20 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:-1.0.1}"
-OUT_DIR="${2:-${ROOT_DIR}/dist}"
+OUT_DIR="${1:-${ROOT_DIR}/dist}"
 APP_DIR="${OUT_DIR}/Touchy.app"
+CONTENTS="${APP_DIR}/Contents"
+MACOS_DIR="${CONTENTS}/MacOS"
+FRAMEWORKS_DIR="${CONTENTS}/Frameworks"
+RESOURCES_DIR="${CONTENTS}/Resources"
+
+cd "${ROOT_DIR}"
+
+echo "==> Validating Resources/Info.plist..."
+plutil -lint Resources/Info.plist >/dev/null
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
 
 echo "==> Building Touchy v${VERSION} (release, arm64)..."
-cd "${ROOT_DIR}"
 swift build -c release --arch arm64 --product Touchy
 swift build -c release --arch arm64 --product touchy-cli
 
@@ -20,18 +28,45 @@ if [[ ! -x "${APP_BIN}" || ! -x "${CLI_BIN}" ]]; then
     exit 1
 fi
 
-rm -rf "${APP_DIR}"
-mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
+# Locate Sparkle.framework built/unpacked by SwiftPM
+SPARKLE_FW=""
+for candidate in \
+    "${BIN_DIR}/Sparkle.framework" \
+    ".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" \
+    $(find .build -path "*/Sparkle.xcframework/macos-*/Sparkle.framework" -maxdepth 6 2>/dev/null || true)
+do
+    if [[ -d "${candidate}" ]]; then
+        SPARKLE_FW="${candidate}"
+        break
+    fi
+done
 
-cp "${APP_BIN}" "${APP_DIR}/Contents/MacOS/Touchy"
-cp "${CLI_BIN}" "${APP_DIR}/Contents/MacOS/touchy-cli"
-chmod +x "${APP_DIR}/Contents/MacOS/Touchy" "${APP_DIR}/Contents/MacOS/touchy-cli"
+if [[ -z "${SPARKLE_FW}" ]]; then
+    echo "error: could not locate Sparkle.framework inside .build/" >&2
+    exit 1
+fi
+
+rm -rf "${APP_DIR}"
+mkdir -p "${MACOS_DIR}" "${FRAMEWORKS_DIR}" "${RESOURCES_DIR}"
+
+cp "Resources/Info.plist" "${CONTENTS}/Info.plist"
+cp "${APP_BIN}" "${MACOS_DIR}/Touchy"
+cp "${CLI_BIN}" "${MACOS_DIR}/touchy-cli"
+chmod +x "${MACOS_DIR}/Touchy" "${MACOS_DIR}/touchy-cli"
+
+echo "==> Embedding Sparkle.framework from ${SPARKLE_FW}..."
+ditto "${SPARKLE_FW}" "${FRAMEWORKS_DIR}/Sparkle.framework"
+
+# Ensure Touchy resolves @rpath/Sparkle.framework inside Contents/Frameworks
+if ! otool -l "${MACOS_DIR}/Touchy" | grep -q "@executable_path/../Frameworks"; then
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "${MACOS_DIR}/Touchy"
+fi
 
 echo "==> Generating app icon..."
-swift "${ROOT_DIR}/scripts/generate-icon.swift" "${APP_DIR}/Contents/Resources/Touchy.icns"
+swift "${ROOT_DIR}/scripts/generate-icon.swift" "${RESOURCES_DIR}/Touchy.icns"
 
 echo "==> Generating shell completions..."
-COMPLETIONS_DIR="${APP_DIR}/Contents/Resources/completions"
+COMPLETIONS_DIR="${RESOURCES_DIR}/completions"
 mkdir -p "${COMPLETIONS_DIR}"
 "${CLI_BIN}" completions bash > "${COMPLETIONS_DIR}/touchy.bash"
 "${CLI_BIN}" completions zsh > "${COMPLETIONS_DIR}/_touchy"
@@ -40,45 +75,22 @@ test -s "${COMPLETIONS_DIR}/touchy.bash"
 test -s "${COMPLETIONS_DIR}/_touchy"
 test -s "${COMPLETIONS_DIR}/touchy.fish"
 
-cat > "${APP_DIR}/Contents/Info.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>en</string>
-    <key>CFBundleExecutable</key>
-    <string>Touchy</string>
-    <key>CFBundleIconFile</key>
-    <string>Touchy</string>
-    <key>CFBundleIdentifier</key>
-    <string>dev.gridness.touchy</string>
-    <key>CFBundleInfoDictionaryVersion</key>
-    <string>6.0</string>
-    <key>CFBundleName</key>
-    <string>Touchy</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>${VERSION}</string>
-    <key>CFBundleVersion</key>
-    <string>${VERSION}</string>
-    <key>LSApplicationCategoryType</key>
-    <string>public.app-category.utilities</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>26.0</string>
-    <key>LSUIElement</key>
-    <true/>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026 gridness. Licensed under MPL-2.0.</string>
-</dict>
-</plist>
-EOF
-
-echo "==> Ad-hoc code signing ${APP_DIR}..."
-codesign --force --deep --sign - --identifier "dev.gridness.touchy" "${APP_DIR}"
+echo "==> Ad-hoc code signing ${APP_DIR} (nested Sparkle XPC/Updater inside-out)..."
+SPARKLE_B="${FRAMEWORKS_DIR}/Sparkle.framework/Versions/B"
+for nested in \
+    "${SPARKLE_B}/XPCServices/Installer.xpc" \
+    "${SPARKLE_B}/XPCServices/Downloader.xpc" \
+    "${SPARKLE_B}/Autoupdate" \
+    "${SPARKLE_B}/Updater.app" \
+    "${FRAMEWORKS_DIR}/Sparkle.framework"
+do
+    if [[ -e "${nested}" ]]; then
+        codesign --force --sign - "${nested}"
+    fi
+done
+codesign --force --sign - "${MACOS_DIR}/touchy-cli"
+codesign --force --sign - "${MACOS_DIR}/Touchy"
+codesign --force --sign - --identifier "dev.gridness.touchy" "${APP_DIR}"
 codesign --verify --deep --strict "${APP_DIR}"
 
 echo "==> Built ${APP_DIR}"

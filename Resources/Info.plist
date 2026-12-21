@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>Touchy</string>
+    <key>CFBundleIconFile</key>
+    <string>Touchy</string>
+    <key>CFBundleIdentifier</key>
+    <string>dev.gridness.touchy</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Touchy</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.1</string><!-- x-release-please-version -->
+    <key>CFBundleVersion</key>
+    <string>1.0.1</string><!-- x-release-please-version -->
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 gridness. Licensed under MPL-2.0.</string>
+    <key>SUFeedURL</key>
+    <string>https://github.com/gridness/touchy/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>zmQNhAv2us2z3TlcTPK6lkAJqWOy9RpHtECwAusal3U=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUAllowsAutomaticUpdates</key>
+    <true/>
+</dict>
+</plist>

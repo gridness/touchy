@@ -433,25 +433,52 @@ struct MenuBarPopoverView: View {
                         set: { controller.setLaunchAtLogin($0) }
                     )
                 )
+                toggleRow(
+                    title: "Automatic Updates",
+                    isOn: Binding(
+                        get: { controller.updater.automaticallyChecksForUpdates },
+                        set: { controller.updater.automaticallyChecksForUpdates = $0 }
+                    )
+                )
+                .disabled(!controller.updater.isAvailable)
+                .opacity(controller.updater.isAvailable ? 1.0 : 0.45)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
 
             sectionDivider
 
-            Button {
-                controller.revealConfigInFinder()
-            } label: {
-                HStack {
-                    Text("Reveal Config File")
-                        .font(.body)
-                    Spacer()
-                    Image(systemName: "arrow.up.forward.square")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+            VStack(spacing: 1) {
+                Button {
+                    controller.updater.checkForUpdates()
+                } label: {
+                    HStack {
+                        Text("Check for Updates…")
+                            .font(.body)
+                        Spacer()
+                        Text("v\(TouchyConstants.version)")
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .buttonStyle(ControlCenterRowButtonStyle(id: "settings-updates"))
+                .disabled(!controller.updater.canCheckForUpdates)
+                .opacity(controller.updater.canCheckForUpdates ? 1.0 : 0.45)
+
+                Button {
+                    controller.revealConfigInFinder()
+                } label: {
+                    HStack {
+                        Text("Reveal Config File")
+                            .font(.body)
+                        Spacer()
+                        Image(systemName: "arrow.up.forward.square")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(ControlCenterRowButtonStyle(id: "settings-reveal"))
             }
-            .buttonStyle(ControlCenterRowButtonStyle(id: "settings-reveal"))
             .padding(.horizontal, 6)
             .padding(.vertical, 6)
         }

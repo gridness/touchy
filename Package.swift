@@ -11,6 +11,9 @@ let package = Package(
         .executable(name: "Touchy", targets: ["TouchyApp"]),
         .executable(name: "touchy-cli", targets: ["TouchyCLI"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.7.0"),
+    ],
     targets: [
         .target(
             name: "CMultitouchSupport",
@@ -32,7 +35,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "TouchyApp",
-            dependencies: ["TouchyCore"],
+            dependencies: [
+                "TouchyCore",
+                .product(name: "Sparkle", package: "Sparkle"),
+            ],
             path: "Sources/TouchyApp",
             linkerSettings: [
                 .linkedFramework("SwiftUI"),

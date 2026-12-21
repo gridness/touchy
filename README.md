@@ -36,7 +36,7 @@ xattr -dr com.apple.quarantine /Applications/Touchy.app
 
 This installs `/Applications/Touchy.app`, the `touchy` CLI on your `PATH`, and shell completions for Bash, Zsh, and Fish. Because builds are ad-hoc signed without an Apple Developer certificate, clearing the quarantine attribute avoids Gatekeeper prompts on first launch. If you download the DMG manually from [GitHub Releases](https://github.com/gridness/touchy/releases), run the same `xattr` command after copying to `/Applications`.
 
-On first launch, click the Touchy menu bar icon and grant **Accessibility** permission in **System Settings > Privacy & Security > Accessibility**. Touchy stays paused until granted and starts working automatically as soon as you flip the switch.
+On first launch, click the Touchy menu bar icon and grant **Accessibility** permission in **System Settings > Privacy & Security > Accessibility**. Touchy stays paused until granted and starts working automatically as soon as you flip the switch. Touchy checks for EdDSA-signed updates automatically via Sparkle (configurable in **Settings**).
 
 ## CLI usage
 
@@ -97,11 +97,11 @@ Requires Swift 6 (Xcode or macOS Command Line Tools):
 
 ```bash
 swift test
-./scripts/build-app.sh 1.0.1
-./scripts/package-dmg.sh 1.0.1
+./scripts/build-app.sh
+./scripts/package-dmg.sh
 ```
 
-Outputs land in `dist/Touchy.app` and `dist/Touchy_1.0.1_arm64.dmg`.
+Outputs land in `dist/Touchy.app` and `dist/Touchy_<version>_arm64.dmg`.
 
 ## License
 

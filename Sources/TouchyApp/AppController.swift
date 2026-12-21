@@ -40,6 +40,7 @@ final class AppController {
     var route: PopoverRoute = .root
     var isNavigatingForward: Bool = true
     var lastError: String?
+    let updater = UpdaterController()
 
     private let configStore: ConfigStore
     private let actionRegistry: ActionRegistry
@@ -102,6 +103,7 @@ final class AppController {
         installWorkspaceObservers()
         syncEngineState()
         startAccessibilityPolling()
+        updater.start()
     }
 
     func stop() {
