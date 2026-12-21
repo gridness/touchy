@@ -11,17 +11,32 @@ RESOURCES_DIR="${CONTENTS}/Resources"
 
 cd "${ROOT_DIR}"
 
+BUILD_CONFIG="${TOUCHY_BUILD_CONFIG:-release}"
+if [[ "${BUILD_CONFIG}" != "release" && "${BUILD_CONFIG}" != "debug" ]]; then
+    echo "error: TOUCHY_BUILD_CONFIG must be 'release' or 'debug', got '${BUILD_CONFIG}'" >&2
+    exit 1
+fi
+
 echo "==> Validating Resources/Info.plist..."
 plutil -lint Resources/Info.plist >/dev/null
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
 
-echo "==> Building Touchy v${VERSION} (release, arm64)..."
-swift build -c release --arch arm64 --product Touchy
-swift build -c release --arch arm64 --product touchy-cli
+ICON_TMP_DIR="$(mktemp -d)"
+ICON_TMP="${ICON_TMP_DIR}/Touchy.icns"
+trap 'rm -rf "${ICON_TMP_DIR}"' EXIT
 
-BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
+echo "==> Generating app icon in background..."
+swift "${ROOT_DIR}/scripts/generate-icon.swift" "${ICON_TMP}" &
+ICON_PID=$!
+
+echo "==> Building Touchy v${VERSION} (${BUILD_CONFIG}, arm64)..."
+swift build -c "${BUILD_CONFIG}" --arch arm64 --disable-index-store
+
+BIN_DIR="$(swift build -c "${BUILD_CONFIG}" --arch arm64 --show-bin-path)"
 APP_BIN="${BIN_DIR}/Touchy"
 CLI_BIN="${BIN_DIR}/touchy-cli"
+
+wait "${ICON_PID}"
 
 if [[ ! -x "${APP_BIN}" || ! -x "${CLI_BIN}" ]]; then
     echo "error: expected built binaries in ${BIN_DIR}" >&2
@@ -62,8 +77,8 @@ if ! otool -l "${MACOS_DIR}/Touchy" | grep -q "@executable_path/../Frameworks"; 
     install_name_tool -add_rpath "@executable_path/../Frameworks" "${MACOS_DIR}/Touchy"
 fi
 
-echo "==> Generating app icon..."
-swift "${ROOT_DIR}/scripts/generate-icon.swift" "${RESOURCES_DIR}/Touchy.icns"
+echo "==> Embedding generated app icon..."
+mv "${ICON_TMP}" "${RESOURCES_DIR}/Touchy.icns"
 
 echo "==> Generating shell completions..."
 COMPLETIONS_DIR="${RESOURCES_DIR}/completions"

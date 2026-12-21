@@ -2,27 +2,61 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore:
+      - "README.md"
+      - "CHANGELOG.md"
+      - "DESIGN.md"
+      - "PRODUCT.md"
+      - "LICENSE"
+      - ".impeccable/**"
   push:
     branches:
       - main
+    paths-ignore:
+      - "README.md"
+      - "CHANGELOG.md"
+      - "DESIGN.md"
+      - "PRODUCT.md"
+      - "LICENSE"
+      - ".impeccable/**"
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build-and-test:
     runs-on: macos-26
     timeout-minutes: 20
+    env:
+      BUILD_CONFIG: ${{ github.event_name == 'pull_request' && 'debug' || 'release' }}
     steps:
       - uses: actions/checkout@v4
 
+      - name: Get Swift version
+        id: swift-version
+        run: echo "hash=$(swift --version | shasum -a 256 | awk '{print $1}' | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.swift-version.outputs.hash }}-${{ env.BUILD_CONFIG }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ hashFiles('Sources/**', 'Tests/**') }}
+          restore-keys: |
+            swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.swift-version.outputs.hash }}-${{ env.BUILD_CONFIG }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+            swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.swift-version.outputs.hash }}-release-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+            swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.swift-version.outputs.hash }}-debug-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+
       - name: Run Swift tests
-        run: swift test
+        run: swift test --disable-index-store
 
       - name: Build and verify app bundle
         run: |
           chmod +x scripts/build-app.sh
-          ./scripts/build-app.sh dist
+          TOUCHY_BUILD_CONFIG="${BUILD_CONFIG}" ./scripts/build-app.sh dist
           APP="dist/Touchy.app"
           CLI="${APP}/Contents/MacOS/touchy-cli"
           EXPECTED="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
