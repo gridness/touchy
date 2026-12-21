@@ -2,55 +2,90 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version without leading v (e.g. 1.0.0)"
+        description: "Release version without leading v (e.g. 1.1.0)"
         required: true
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
-  release:
-    runs-on: macos-26
-    timeout-minutes: 20
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      release_created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  build-and-publish:
+    needs: release-please
+    if: >-
+      always() &&
+      (
+        (github.event_name == 'push' && needs.release-please.outputs.release_created == 'true') ||
+        github.event_name == 'workflow_dispatch'
+      )
+    runs-on: macos-26
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
       sha256: ${{ steps.publish.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Resolve version
-        id: version
+      - name: Resolve release metadata
+        id: meta
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             VERSION="${{ github.event.inputs.version }}"
             TAG="v${VERSION}"
           else
-            TAG="${GITHUB_REF_NAME}"
-            VERSION="${TAG#v}"
+            VERSION="${{ needs.release-please.outputs.version }}"
+            TAG="${{ needs.release-please.outputs.tag_name }}"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Run tests
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && steps.meta.outputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Verify repo version matches release
+        run: |
+          EXPECTED="${{ steps.meta.outputs.version }}"
+          PLIST_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          PLIST_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist)"
+          if [[ "${PLIST_VER}" != "${EXPECTED}" || "${PLIST_BUILD}" != "${EXPECTED}" ]]; then
+            echo "Resources/Info.plist (${PLIST_VER} / ${PLIST_BUILD}) does not match release (${EXPECTED})." >&2
+            exit 1
+          fi
+
+      - name: Run Swift tests
         run: swift test
 
-      - name: Build app bundle
+      - name: Build and verify Touchy.app
         run: |
           chmod +x scripts/build-app.sh scripts/package-dmg.sh
-          ./scripts/build-app.sh "${{ steps.version.outputs.version }}" dist
-
-      - name: Verify app bundle
-        run: |
+          ./scripts/build-app.sh dist
           APP="dist/Touchy.app"
           CLI="${APP}/Contents/MacOS/touchy-cli"
-          EXPECTED="${{ steps.version.outputs.version }}"
+          EXPECTED="${{ steps.meta.outputs.version }}"
 
           codesign --verify --deep --strict "${APP}"
+          test -d "${APP}/Contents/Frameworks/Sparkle.framework"
           test -f "${APP}/Contents/Resources/Touchy.icns"
 
           ACTUAL="$("${CLI}" --version)"
@@ -67,46 +102,82 @@ jobs:
           zsh -n "${APP}/Contents/Resources/completions/_touchy"
 
       - name: Package DMG
-        run: ./scripts/package-dmg.sh "${{ steps.version.outputs.version }}" dist
+        run: ./scripts/package-dmg.sh dist/Touchy.app dist
 
-      - name: Publish GitHub Release
+      - name: Sign DMG with Sparkle EdDSA and generate appcast.xml
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if [[ -z "${SPARKLE_PRIVATE_KEY}" ]]; then
+            echo "::error::Missing SPARKLE_PRIVATE_KEY secret for Sparkle EdDSA signing."
+            exit 1
+          fi
+
+          DMG_NAME="Touchy_${VERSION}_arm64.dmg"
+          DMG_PATH="dist/${DMG_NAME}"
+          SPARKLE_DIR="$(mktemp -d)"
+          trap 'rm -rf "${SPARKLE_DIR}"' EXIT
+
+          curl -sL "https://github.com/sparkle-project/Sparkle/releases/download/2.11.0/Sparkle-2.11.0.tar.xz" \
+            -o "${SPARKLE_DIR}/sparkle.tar.xz"
+          tar -xf "${SPARKLE_DIR}/sparkle.tar.xz" -C "${SPARKLE_DIR}" bin/sign_update
+
+          SIGN_OUT="$(printf '%s' "${SPARKLE_PRIVATE_KEY}" | "${SPARKLE_DIR}/bin/sign_update" --ed-key-file - "${DMG_PATH}")"
+          ED_SIG="$(echo "${SIGN_OUT}" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')"
+          LENGTH="$(echo "${SIGN_OUT}" | sed -n 's/.*length="\([0-9]*\)".*/\1/p')"
+
+          if [[ -z "${ED_SIG}" || -z "${LENGTH}" ]]; then
+            echo "Failed to parse Sparkle signature output: ${SIGN_OUT}" >&2
+            exit 1
+          fi
+
+          python3 scripts/generate_appcast.py \
+            --version "${VERSION}" \
+            --dmg-name "${DMG_NAME}" \
+            --ed-signature "${ED_SIG}" \
+            --length "${LENGTH}" \
+            --repo "${{ github.repository }}" \
+            --output dist/appcast.xml
+
+      - name: Publish GitHub Release assets
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          TAG="${{ steps.version.outputs.tag }}"
-          VERSION="${{ steps.version.outputs.version }}"
           DMG_NAME="Touchy_${VERSION}_arm64.dmg"
           DMG="dist/${DMG_NAME}"
           SHA="${DMG}.sha256"
+          APPCAST="dist/appcast.xml"
+
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            if [[ "${{ github.event_name }}" != "workflow_dispatch" ]] && gh release view "${TAG}" --json assets --jq '.assets[].name' | grep -qx "${DMG_NAME}"; then
-              echo "Release asset ${DMG_NAME} already published for ${TAG}; keeping existing checksum."
-              PUBLISHED_DIGEST="$(gh release view "${TAG}" --json assets | jq -r --arg name "${DMG_NAME}" '.assets[] | select(.name == $name) | .digest // empty')"
-              SHA256="${PUBLISHED_DIGEST#sha256:}"
-              if [[ ! "${SHA256}" =~ ^[0-9a-f]{64}$ ]]; then
-                gh release download "${TAG}" -p "${DMG_NAME}.sha256" -O "${SHA}.published" --clobber
-                SHA256="$(awk '{print $1}' "${SHA}.published")"
-              fi
-              echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            gh release upload "${TAG}" "${DMG}" "${SHA}" --clobber
+            gh release upload "${TAG}" "${DMG}" "${SHA}" "${APPCAST}" --clobber
           else
-            gh release create "${TAG}" "${DMG}" "${SHA}" \
+            gh release create "${TAG}" "${DMG}" "${SHA}" "${APPCAST}" \
               --title "Touchy ${TAG}" \
               --generate-notes
           fi
+
           SHA256="$(awk '{print $1}' "${SHA}")"
+          if [[ ! "${SHA256}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Invalid SHA256: ${SHA256}" >&2
+            exit 1
+          fi
           echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
 
-  update-homebrew-cask:
-    needs: release
+  update-cask:
+    needs: build-and-publish
+    if: >-
+      always() &&
+      needs.build-and-publish.result == 'success' &&
+      github.repository == 'gridness/touchy'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
     concurrency:
-      group: update-homebrew-cask
+      group: update-homebrew-cask-touchy
       cancel-in-progress: false
     steps:
       - name: Check tap token
@@ -114,27 +185,26 @@ jobs:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           if [[ -z "${HOMEBREW_TAP_TOKEN}" ]]; then
-            echo "::error::Missing HOMEBREW_TAP_TOKEN secret (fine-grained PAT with Contents: write on gridness/homebrew-oosama)."
+            echo "::error::Missing HOMEBREW_TAP_TOKEN secret (needs Contents: write on gridness/homebrew-oosama)."
             exit 1
           fi
 
-      - name: Check out Homebrew tap
+      - name: Check out tap
         uses: actions/checkout@v4
         with:
           repository: gridness/homebrew-oosama
           ref: main
-          fetch-depth: 0
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          fetch-depth: 0
 
       - name: Update Casks/touchy.rb
         env:
-          VERSION: ${{ needs.release.outputs.version }}
-          SHA256: ${{ needs.release.outputs.sha256 }}
+          VERSION: ${{ needs.build-and-publish.outputs.version }}
+          SHA256: ${{ needs.build-and-publish.outputs.sha256 }}
         run: |
           python3 - <<'PY'
           import os
           import re
-          import sys
           from pathlib import Path
 
           version = os.environ["VERSION"]
@@ -142,42 +212,45 @@ jobs:
 
           version_pattern = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){1,2}"
           if not re.fullmatch(version_pattern, version):
-              print(f"::notice::Skipping Homebrew cask bump for non-stable version {version!r}.")
-              sys.exit(0)
+              print(f"Skipping Homebrew cask update for non-stable version {version!r}.")
+              raise SystemExit(0)
           if not re.fullmatch(r"[0-9a-f]{64}", sha256):
-              raise ValueError(f"Invalid SHA256 digest: {sha256!r}")
+              raise SystemExit(f"Invalid SHA256: {sha256!r}")
+
+          def parse_version(raw: str):
+              parts = [int(p) for p in raw.split(".")]
+              return tuple((*parts, 0, 0)[:3])
 
           cask_path = Path("Casks/touchy.rb")
-          cask = cask_path.read_text()
+          cask = cask_path.read_text(encoding="utf-8")
 
           version_re = rf'^  version "({version_pattern})"$'
-          sha_re = r'^  sha256 "[0-9a-f]{64}"$'
+          sha_re = r'^  sha256 "([0-9a-f]{64})"$'
           version_match = re.search(version_re, cask, re.MULTILINE)
           sha_match = re.search(sha_re, cask, re.MULTILINE)
           if version_match is None or sha_match is None:
-              raise ValueError("Could not find version and sha256 in Casks/touchy.rb")
+              raise SystemExit("Could not find version and sha256 in Casks/touchy.rb.")
 
           current_version = version_match[1]
-          if tuple(map(int, version.split("."))) < tuple(map(int, current_version.split("."))):
-              print(f"::notice::Skipping downgrade from {current_version} to {version}.")
-              sys.exit(0)
+          current_sha = sha_match[1]
+          if parse_version(version) < parse_version(current_version):
+              print(f"Skipping Homebrew cask update: {version} is older than {current_version}.")
+              raise SystemExit(0)
+          if version == current_version and sha256 == current_sha:
+              print(f"Casks/touchy.rb is already at {version} ({sha256}).")
+              raise SystemExit(0)
 
           updated = re.sub(version_re, f'  version "{version}"', cask, count=1, flags=re.MULTILINE)
           updated = re.sub(sha_re, f'  sha256 "{sha256}"', updated, count=1, flags=re.MULTILINE)
-          if updated == cask:
-              print(f"Casks/touchy.rb is already at {version} with matching checksum.")
-              sys.exit(0)
-
-          cask_path.write_text(updated)
-          print(f"Updated Casks/touchy.rb to {version}.")
+          cask_path.write_text(updated, encoding="utf-8")
+          print(f"Updated Casks/touchy.rb from {current_version} to {version}.")
           PY
           ruby -c Casks/touchy.rb
 
       - name: Commit and push cask update
         env:
-          VERSION: ${{ needs.release.outputs.version }}
+          VERSION: ${{ needs.build-and-publish.outputs.version }}
         run: |
-          set -euo pipefail
           git add Casks/touchy.rb
           if git diff --cached --quiet; then
             exit 0

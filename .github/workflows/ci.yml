@@ -1,18 +1,45 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  build-and-test:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build and test
+      - name: Run Swift tests
+        run: swift test
+
+      - name: Build and verify app bundle
         run: |
-          swift build
-          swift test
+          chmod +x scripts/build-app.sh
+          ./scripts/build-app.sh dist
+          APP="dist/Touchy.app"
+          CLI="${APP}/Contents/MacOS/touchy-cli"
+          EXPECTED="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+
+          codesign --verify --deep --strict "${APP}"
+          test -d "${APP}/Contents/Frameworks/Sparkle.framework"
+          test -f "${APP}/Contents/Resources/Touchy.icns"
+
+          ACTUAL="$("${CLI}" --version)"
+          if [[ "${ACTUAL}" != "${EXPECTED}" ]]; then
+            echo "CLI version (${ACTUAL}) does not match expected (${EXPECTED})." >&2
+            exit 1
+          fi
+
+          "${CLI}" --help >/dev/null
+          diff -u <("${CLI}" completions bash) "${APP}/Contents/Resources/completions/touchy.bash"
+          diff -u <("${CLI}" completions zsh) "${APP}/Contents/Resources/completions/_touchy"
+          diff -u <("${CLI}" completions fish) "${APP}/Contents/Resources/completions/touchy.fish"
+          bash -n "${APP}/Contents/Resources/completions/touchy.bash"
+          zsh -n "${APP}/Contents/Resources/completions/_touchy"
